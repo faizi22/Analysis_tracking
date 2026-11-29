@@ -8,6 +8,8 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://sdk.amazonaws.com/js/aws-sdk-2.1589.0.min.js"></script>
+    <!-- Pustaka SheetJS untuk baca & jana fail Excel (.xlsx / .xls / .csv) -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         body { font-family: 'Inter', sans-serif; }
@@ -40,14 +42,20 @@
         <!-- Alert Box -->
         <div id="alertBox" class="hidden mb-4 p-3 rounded-lg text-sm font-medium"></div>
 
-        <!-- ================= SECTION 1: OPERATOR INPUT ================= -->
+        <!-- ================= SECTION 1: OPERATOR INPUT (MANUAL + EXCEL IMPORT) ================= -->
         <div id="sectionOperator" class="max-w-xl mx-auto bg-white border border-zinc-200 rounded-xl shadow-sm p-6 mt-2">
-            <div class="mb-5">
-                <h1 class="text-lg font-bold text-zinc-900">Log NG & Machine Parameters</h1>
-                <p class="text-xs text-zinc-500 mt-0.5">Select a machine and enter parameter values when an NG happens.</p>
+            <div class="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                    <h1 class="text-lg font-bold text-zinc-900">Log NG & Machine Parameters</h1>
+                    <p class="text-xs text-zinc-500 mt-0.5">Isi secara manual di bawah, atau muat naik fail Excel untuk input pukal.</p>
+                </div>
+                <button type="button" id="btnToggleExcelBox" onclick="window.toggleExcelImportBox()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition shrink-0">
+                    📥 Upload Excel / CSV
+                </button>
             </div>
 
             <form id="ngForm" class="space-y-4">
+                <!-- Pilihan Mesin / Projek (Digunakan oleh kedua-dua mod Excel & Manual) -->
                 <div>
                     <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-600 mb-1.5">Machine / Project <span class="text-red-500">*</span></label>
                     <select id="projectSelect" required class="w-full border border-zinc-300 rounded-lg p-2.5 text-sm bg-white focus:ring-2 focus:ring-zinc-900 outline-none">
@@ -55,6 +63,47 @@
                     </select>
                 </div>
 
+                <!-- KOTAK PILIHAN PANTAS: BULK UPLOAD EXCEL / CSV -->
+                <div id="excelImportBox" class="hidden p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-3">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-900">📊 Bulk Import Dari Fail Excel / CSV</h2>
+                            <p class="text-[11px] text-emerald-700 mt-0.5">Pilih projek di atas dahulu, kemudian muat naik fail Excel anda atau muat turun template.</p>
+                        </div>
+                        <button type="button" onclick="window.toggleExcelImportBox()" class="text-xs font-bold text-emerald-700 hover:text-emerald-950">✕</button>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" id="btnDownloadTemplate" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-emerald-800 border border-emerald-300 hover:bg-emerald-100 transition">
+                            ⬇ Download Template Excel
+                        </button>
+                        <span class="text-[11px] text-emerald-700">Guna template ini jika mahu format kolum automatik.</span>
+                    </div>
+
+                    <div>
+                        <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv"
+                            class="w-full border border-emerald-300 rounded-lg p-1.5 text-xs bg-white file:mr-3 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-emerald-100 file:text-emerald-800 hover:file:bg-emerald-200 cursor-pointer">
+                    </div>
+
+                    <!-- Pratonton & Status Padanan Fail Excel -->
+                    <div id="excelPreviewBox" class="hidden p-3 rounded-lg bg-white border border-emerald-200 text-xs space-y-1.5">
+                        <p id="excelSummaryText" class="font-semibold text-zinc-800"></p>
+                        <p id="excelMatchedCols" class="text-[11px] text-zinc-500"></p>
+                        <div id="excelSampleList" class="text-[11px] text-zinc-600 bg-zinc-50 p-2 rounded border border-zinc-200 max-h-28 overflow-auto space-y-1"></div>
+                    </div>
+
+                    <button type="button" id="btnProcessExcelUpload" disabled class="w-full bg-emerald-600 hover:bg-emerald-700 disabled:bg-zinc-300 disabled:cursor-not-allowed text-white font-semibold py-2 rounded-lg text-xs shadow-sm transition">
+                        🚀 Upload Semua Data Excel ke Database
+                    </button>
+                </div>
+
+                <!-- PEMISAH ANTARA EXCEL DAN MANUAL -->
+                <div id="manualFormDivider" class="hidden relative py-1">
+                    <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-zinc-200"></div></div>
+                    <div class="relative flex justify-center"><span class="bg-white px-2 text-[10px] font-bold uppercase tracking-wider text-zinc-400">Atau Isi Secara Manual</span></div>
+                </div>
+
+                <!-- INPUT MANUAL (KEKAL BERFUNGSI SEPERTI BIASA) -->
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-600 mb-1.5">Date</label>
@@ -579,6 +628,20 @@
             setTimeout(function() { alertBox.classList.add('hidden'); }, 6000);
         };
 
+        window.toggleExcelImportBox = function() {
+            var box = document.getElementById('excelImportBox');
+            var divider = document.getElementById('manualFormDivider');
+            if (!box) return;
+            var isHidden = box.classList.contains('hidden');
+            if (isHidden) {
+                box.classList.remove('hidden');
+                if (divider) divider.classList.remove('hidden');
+            } else {
+                box.classList.add('hidden');
+                if (divider) divider.classList.add('hidden');
+            }
+        };
+
         window.markRemoveExistingReport = function() {
             window.removeCurrentReportFlag = true;
             var wrap = document.getElementById('existingReportWrap');
@@ -773,7 +836,7 @@
         window.setCurrentDateTime();
     </script>
 
-    <!-- SCRIPT 2: SUPABASE, CLOUDFLARE R2 UPLOAD, REPORT VIEWER & ANALYTICS -->
+    <!-- SCRIPT 2: SUPABASE, EXCEL BULK IMPORT, CLOUDFLARE R2 UPLOAD, REPORT VIEWER & ANALYTICS -->
     <script>
         (function() {
             // ================= KONFIGURASI SUPABASE =================
@@ -798,6 +861,8 @@
             var filteredRecords = [];
             var currentProject = null;
             var currentModeCounts = {};
+            var parsedExcelPayloads = [];
+            var parsedExcelNewModes = [];
 
             var weeklyStackChartInstance = null;
             var trendChartInstance = null;
@@ -824,7 +889,341 @@
                 });
             }
 
-            // Muat naik laporan ke Cloudflare R2 (dengan fallback Base64 <= 3MB jika CORS belum ditetapkan)
+            // ================= FUNGSI BANTUAN BULK IMPORT EXCEL / CSV =================
+            function normHeaderKey(str) {
+                return String(str || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+            }
+
+            function parseExcelDateValue(rawVal) {
+                var now = new Date();
+                var fallbackDate = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+                if (rawVal === undefined || rawVal === null || String(rawVal).trim() === '') return fallbackDate;
+
+                if (rawVal instanceof Date && !isNaN(rawVal.getTime())) {
+                    return rawVal.getFullYear() + '-' + String(rawVal.getMonth() + 1).padStart(2, '0') + '-' + String(rawVal.getDate()).padStart(2, '0');
+                }
+
+                // Nombor siri tarikh Excel (cth: 46355)
+                if (typeof rawVal === 'number' && rawVal > 20000 && rawVal < 80000) {
+                    var utcDays = Math.floor(rawVal - 25569);
+                    var dObj = new Date(utcDays * 86400 * 1000);
+                    return dObj.getUTCFullYear() + '-' + String(dObj.getUTCMonth() + 1).padStart(2, '0') + '-' + String(dObj.getUTCDate()).padStart(2, '0');
+                }
+
+                var s = String(rawVal).trim();
+                // YYYY-MM-DD atau YYYY/MM/DD
+                var isoMatch = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+                if (isoMatch) {
+                    return isoMatch[1] + '-' + String(isoMatch[2]).padStart(2, '0') + '-' + String(isoMatch[3]).padStart(2, '0');
+                }
+
+                // DD/MM/YYYY atau DD-MM-YYYY (Format lazim Malaysia)
+                var myMatch = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
+                if (myMatch) {
+                    var dPart = parseInt(myMatch[1], 10);
+                    var mPart = parseInt(myMatch[2], 10);
+                    var yPart = myMatch[3].length === 2 ? ('20' + myMatch[3]) : myMatch[3];
+                    if (mPart > 12 && dPart <= 12) {
+                        var tmp = dPart; dPart = mPart; mPart = tmp;
+                    }
+                    return yPart + '-' + String(mPart).padStart(2, '0') + '-' + String(dPart).padStart(2, '0');
+                }
+
+                var parsed = new Date(s);
+                if (!isNaN(parsed.getTime())) {
+                    return parsed.getFullYear() + '-' + String(parsed.getMonth() + 1).padStart(2, '0') + '-' + String(parsed.getDate()).padStart(2, '0');
+                }
+                return fallbackDate;
+            }
+
+            function parseExcelTimeValue(rawVal, rawDateVal) {
+                // Jika sel masa kosong, semak jika sel tarikh mempunyai pecahan masa Excel
+                if ((rawVal === undefined || rawVal === null || String(rawVal).trim() === '') && typeof rawDateVal === 'number' && rawDateVal % 1 !== 0) {
+                    rawVal = rawDateVal % 1;
+                }
+                if (rawVal === undefined || rawVal === null || String(rawVal).trim() === '') return '08:00:00';
+
+                if (rawVal instanceof Date && !isNaN(rawVal.getTime())) {
+                    return String(rawVal.getHours()).padStart(2, '0') + ':' + String(rawVal.getMinutes()).padStart(2, '0') + ':' + String(rawVal.getSeconds()).padStart(2, '0');
+                }
+
+                // Pecahan masa Excel (0.0 hingga < 1.0)
+                if (typeof rawVal === 'number') {
+                    var frac = rawVal >= 1 ? (rawVal % 1) : rawVal;
+                    var totalSecs = Math.round(frac * 86400);
+                    var hh = Math.floor(totalSecs / 3600) % 24;
+                    var mm = Math.floor((totalSecs % 3600) / 60);
+                    var ss = totalSecs % 60;
+                    return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0') + ':' + String(ss).padStart(2, '0');
+                }
+
+                var s = String(rawVal).trim();
+                var timeMatch = s.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM|am|pm)?$/);
+                if (timeMatch) {
+                    var hr = parseInt(timeMatch[1], 10);
+                    var mn = timeMatch[2];
+                    var sc = timeMatch[3] || '00';
+                    var mer = (timeMatch[4] || '').toUpperCase();
+                    if (mer === 'PM' && hr < 12) hr += 12;
+                    if (mer === 'AM' && hr === 12) hr = 0;
+                    return String(hr).padStart(2, '0') + ':' + mn + ':' + sc;
+                }
+                return '08:00:00';
+            }
+
+            function resetExcelPreviewState() {
+                parsedExcelPayloads = [];
+                parsedExcelNewModes = [];
+                var fileEl = document.getElementById('excelFileInput');
+                var prevBox = document.getElementById('excelPreviewBox');
+                var upBtn = document.getElementById('btnProcessExcelUpload');
+                if (fileEl) fileEl.value = '';
+                if (prevBox) prevBox.classList.add('hidden');
+                if (upBtn) {
+                    upBtn.disabled = true;
+                    upBtn.textContent = '🚀 Upload Semua Data Excel ke Database';
+                }
+            }
+
+            // Jana & muat turun Template Excel mengikut parameter projek semasa
+            document.getElementById('btnDownloadTemplate').addEventListener('click', function() {
+                var selectedId = document.getElementById('projectSelect').value;
+                if (!selectedId) {
+                    window.showAlert('Sila pilih Machine / Project dahulu sebelum muat turun template.', 'error');
+                    return;
+                }
+                var proj = projectsData.find(function(p) { return String(p.id) === String(selectedId); });
+                if (!proj || typeof XLSX === 'undefined') return;
+
+                var paramsList = getProjectParams(proj);
+                var sampleMode = (proj.ng_modes && proj.ng_modes[0]) ? proj.ng_modes[0] : 'NG Sample';
+                var now = new Date();
+                var todayStr = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+
+                var sampleRow = {
+                    Date: todayStr,
+                    Time: '09:30:00',
+                    Operator: 'OP-101',
+                    NG_Mode: sampleMode
+                };
+
+                paramsList.forEach(function(p) {
+                    sampleRow[p.label] = p.type === 'text' ? 'SampleText' : 10.5;
+                });
+
+                sampleRow.Run_Hours = 1.5;
+                sampleRow.Total_Output = 500;
+                sampleRow.Remarks = 'Contoh rekod template';
+
+                var ws = XLSX.utils.json_to_sheet([sampleRow]);
+                var wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, 'NG_Input');
+                var cleanTitle = (proj.project_title || 'Project').replace(/[^a-zA-Z0-9_-]/g, '_');
+                XLSX.writeFile(wb, cleanTitle + '_NG_Template.xlsx');
+            });
+
+            // Baca & semak fail Excel sebaik sahaja dipilih
+            document.getElementById('excelFileInput').addEventListener('change', function(e) {
+                var file = e.target.files && e.target.files[0] ? e.target.files[0] : null;
+                var selectedProjId = document.getElementById('projectSelect').value;
+                var prevBox = document.getElementById('excelPreviewBox');
+                var sumText = document.getElementById('excelSummaryText');
+                var colsText = document.getElementById('excelMatchedCols');
+                var sampleList = document.getElementById('excelSampleList');
+                var upBtn = document.getElementById('btnProcessExcelUpload');
+
+                parsedExcelPayloads = [];
+                parsedExcelNewModes = [];
+
+                if (!file) {
+                    prevBox.classList.add('hidden');
+                    upBtn.disabled = true;
+                    return;
+                }
+
+                if (!selectedProjId) {
+                    window.showAlert('Sila pilih Machine / Project di atas terlebih dahulu!', 'error');
+                    e.target.value = '';
+                    return;
+                }
+
+                var proj = projectsData.find(function(p) { return String(p.id) === String(selectedProjId); });
+                if (!proj || typeof XLSX === 'undefined') return;
+
+                var reader = new FileReader();
+                reader.onload = function(evt) {
+                    try {
+                        var data = new Uint8Array(evt.target.result);
+                        var workbook = XLSX.read(data, { type: 'array' });
+                        var firstSheet = workbook.SheetNames[0];
+                        var rows = XLSX.utils.sheet_to_json(workbook.Sheets[firstSheet], { defval: '' });
+
+                        if (!rows || rows.length === 0) {
+                            window.showAlert('Fail Excel kosong atau tiada baris data.', 'error');
+                            prevBox.classList.add('hidden');
+                            upBtn.disabled = true;
+                            return;
+                        }
+
+                        var rawHeaders = Object.keys(rows[0]);
+                        var headerLookup = {};
+                        rawHeaders.forEach(function(h) {
+                            headerLookup[normHeaderKey(h)] = h;
+                        });
+
+                        function findCol(aliases) {
+                            for (var i = 0; i < aliases.length; i++) {
+                                var nk = normHeaderKey(aliases[i]);
+                                if (headerLookup[nk] !== undefined) return headerLookup[nk];
+                            }
+                            return null;
+                        }
+
+                        var colDate = findCol(['Date', 'Recorded_Date', 'RecordedDate', 'Tarikh', 'NG_Date']);
+                        var colTime = findCol(['Time', 'Recorded_Time', 'RecordedTime', 'Masa', 'Waktu', 'NG_Time']);
+                        var colOp = findCol(['Operator', 'Operator_Name', 'Operator_ID', 'OperatorID', 'OP', 'Nama', 'PIC']);
+                        var colMode = findCol(['NG_Mode', 'NGMode', 'NG', 'Defect', 'Defect_Mode', 'Mode', 'Jenis_NG', 'Masalah']);
+                        var colRunHrs = findCol(['Run_Hours', 'RunHours', 'Run_Hour', 'Hours', 'Jam']);
+                        var colTotOut = findCol(['Total_Output', 'TotalOutput', 'Total_Output_Units', 'Output', 'Jumlah_Output']);
+                        var colRemarks = findCol(['Remarks', 'Remark', 'Catatan', 'Nota', 'Notes']);
+
+                        var paramsList = getProjectParams(proj);
+                        var matchedParamCols = [];
+                        paramsList.forEach(function(p) {
+                            var matchedH = findCol([p.label]);
+                            if (matchedH) {
+                                matchedParamCols.push({ param: p, header: matchedH });
+                            }
+                        });
+
+                        var existingModesMap = {};
+                        (proj.ng_modes || []).forEach(function(m) {
+                            existingModesMap[String(m).toLowerCase().trim()] = m;
+                        });
+                        var defaultMode = (proj.ng_modes && proj.ng_modes[0]) ? proj.ng_modes[0] : 'Unspecified NG';
+                        var discoveredModesSet = {};
+
+                        rows.forEach(function(row) {
+                            // Langkau baris yang benar-benar kosong
+                            var hasAnyVal = rawHeaders.some(function(h) { return String(row[h]).trim() !== ''; });
+                            if (!hasAnyVal) return;
+
+                            var rawDate = colDate ? row[colDate] : '';
+                            var rawTime = colTime ? row[colTime] : '';
+                            var finalDate = parseExcelDateValue(rawDate);
+                            var finalTime = parseExcelTimeValue(rawTime, rawDate);
+                            var finalOp = (colOp && String(row[colOp]).trim() !== '') ? String(row[colOp]).trim() : 'Excel-Import';
+
+                            var rawModeStr = (colMode && String(row[colMode]).trim() !== '') ? String(row[colMode]).trim() : defaultMode;
+                            var lowerMode = rawModeStr.toLowerCase();
+                            var finalMode = existingModesMap[lowerMode] || rawModeStr;
+                            if (!existingModesMap[lowerMode]) {
+                                discoveredModesSet[finalMode] = true;
+                            }
+
+                            var pVals = {};
+                            matchedParamCols.forEach(function(mp) {
+                                var cellVal = row[mp.header];
+                                if (mp.param.type === 'text') {
+                                    pVals[mp.param.label] = cellVal !== undefined && cellVal !== null ? String(cellVal).trim() : '';
+                                } else {
+                                    var numV = Number(cellVal);
+                                    pVals[mp.param.label] = (cellVal !== '' && !isNaN(numV)) ? numV : 0;
+                                }
+                            });
+
+                            if (colRunHrs && row[colRunHrs] !== '' && !isNaN(row[colRunHrs]) && Number(row[colRunHrs]) > 0) {
+                                pVals._run_hours = Number(row[colRunHrs]);
+                            }
+                            if (colTotOut && row[colTotOut] !== '' && !isNaN(row[colTotOut]) && Number(row[colTotOut]) > 0) {
+                                pVals._total_output = Number(row[colTotOut]);
+                            }
+
+                            var finalRemarks = (colRemarks && String(row[colRemarks]).trim() !== '') ? String(row[colRemarks]).trim() : null;
+
+                            parsedExcelPayloads.push({
+                                project_id: proj.id,
+                                recorded_date: finalDate,
+                                recorded_time: finalTime,
+                                operator_name: finalOp,
+                                ng_mode: finalMode,
+                                parameter_values: pVals,
+                                remarks: finalRemarks
+                            });
+                        });
+
+                        parsedExcelNewModes = Object.keys(discoveredModesSet);
+
+                        if (parsedExcelPayloads.length === 0) {
+                            window.showAlert('Tiada baris sah dijumpai di dalam fail Excel.', 'error');
+                            prevBox.classList.add('hidden');
+                            upBtn.disabled = true;
+                            return;
+                        }
+
+                        sumText.textContent = '✅ ' + parsedExcelPayloads.length + ' baris rekod sedia untuk dimuat naik ke "' + proj.project_title + '".';
+                        var matchedLabels = matchedParamCols.map(function(m) { return m.param.label; });
+                        colsText.textContent = 'Parameter dipadankan (' + matchedLabels.length + '/' + paramsList.length + '): ' +
+                            (matchedLabels.length > 0 ? matchedLabels.join(', ') : 'Tiada nama kolum parameter sepadan (sila semak tajuk kolum Excel)');
+
+                        sampleList.innerHTML = parsedExcelPayloads.slice(0, 3).map(function(item, i) {
+                            return '<div><b>#' + (i + 1) + ':</b> ' + item.recorded_date + ' ' + item.recorded_time + ' • <b>' + item.ng_mode + '</b> • Op: ' + item.operator_name + '</div>';
+                        }).join('');
+
+                        prevBox.classList.remove('hidden');
+                        upBtn.disabled = false;
+                        upBtn.textContent = '🚀 Upload ' + parsedExcelPayloads.length + ' Rekod ke Database';
+                    } catch (err) {
+                        console.error('Excel parse error:', err);
+                        window.showAlert('Gagal membaca fail Excel: ' + err.message, 'error');
+                        prevBox.classList.add('hidden');
+                        upBtn.disabled = true;
+                    }
+                };
+                reader.readAsArrayBuffer(file);
+            });
+
+            // Muat naik pukal ke Supabase dalam kelompok 100 rekod
+            document.getElementById('btnProcessExcelUpload').addEventListener('click', async function() {
+                if (!supabaseClient || parsedExcelPayloads.length === 0) return;
+                var upBtn = document.getElementById('btnProcessExcelUpload');
+                var selectedProjId = document.getElementById('projectSelect').value;
+                var proj = projectsData.find(function(p) { return String(p.id) === String(selectedProjId); });
+
+                upBtn.disabled = true;
+                var total = parsedExcelPayloads.length;
+                var batchSize = 100;
+
+                try {
+                    // Jika terdapat NG Mode baharu dalam Excel, kemas kini senarai ng_modes projek secara automatik
+                    if (proj && parsedExcelNewModes.length > 0) {
+                        var mergedModes = (proj.ng_modes || []).concat(parsedExcelNewModes);
+                        await supabaseClient
+                            .from('ng_projects')
+                            .update({ ng_modes: mergedModes })
+                            .eq('id', proj.id);
+                    }
+
+                    for (var start = 0; start < total; start += batchSize) {
+                        var chunk = parsedExcelPayloads.slice(start, start + batchSize);
+                        upBtn.textContent = 'Memuat naik ' + Math.min(start + chunk.length, total) + ' / ' + total + '...';
+                        var res = await supabaseClient.from('ng_records').insert(chunk);
+                        if (res.error) {
+                            throw new Error(res.error.message);
+                        }
+                    }
+
+                    window.showAlert('Berjaya memuat naik ' + total + ' rekod dari Excel!', 'success');
+                    resetExcelPreviewState();
+                    await window.refreshSupabaseProjects(false);
+                } catch (err) {
+                    window.showAlert('Ralat semasa muat naik Excel: ' + err.message, 'error');
+                    upBtn.disabled = false;
+                    upBtn.textContent = '🚀 Cuba Upload Semula (' + total + ' Rekod)';
+                }
+            });
+
+            // Muat naik laporan ke Cloudflare R2 (dengan fallback Base64 <= 3MB)
             async function uploadActionReportFile(file) {
                 if (!file) return null;
                 var cleanName = Date.now() + '_' + file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
@@ -851,7 +1250,6 @@
                     }
                 }
 
-                // Fallback jika CORS R2 belum aktif & saiz fail <= 3MB
                 if (file.size <= 3 * 1024 * 1024) {
                     return new Promise(function(resolve, reject) {
                         var reader = new FileReader();
@@ -1487,6 +1885,7 @@
 
             document.getElementById('projectSelect').addEventListener('change', function() {
                 renderOperatorFieldsForProject(this.value, false);
+                resetExcelPreviewState();
             });
 
             document.getElementById('adminForm').addEventListener('submit', async function(e) {
@@ -1582,7 +1981,7 @@
                 }
             });
 
-            // SAVE OPERATOR NG RECORD
+            // SAVE OPERATOR NG RECORD (MANUAL INPUT)
             document.getElementById('ngForm').addEventListener('submit', async function(e) {
                 e.preventDefault();
                 if (!supabaseClient) return;
@@ -1714,13 +2113,11 @@
                         : null;
 
                     if (selectedFile) {
-                        // Fail baharu dipilih -> muat naik & gantikan URL laporan lama sepenuhnya
                         var uploadedMeta = await uploadActionReportFile(selectedFile);
                         pVals._report_url = uploadedMeta.url;
                         pVals._report_name = uploadedMeta.name;
                         pVals._report_type = uploadedMeta.type;
                     } else if (existingAct && existingAct.reportUrl && !window.removeCurrentReportFlag) {
-                        // Tiada fail baharu dipilih & tidak dibuang -> kekalkan laporan sedia ada
                         pVals._report_url = existingAct.reportUrl;
                         pVals._report_name = existingAct.reportName;
                         pVals._report_type = existingAct.reportType;
