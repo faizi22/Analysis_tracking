@@ -469,6 +469,18 @@
             </div>
 
             <!-- Raw Data Log -->
+<thead>
+    <tr class="bg-white text-zinc-500 border-b border-zinc-200">
+        <th class="p-3">CW • Date & Time</th>
+        <th class="p-3">Time Gap (Δt)</th>
+        <th class="p-3">Operator</th>
+        <th class="p-3">NG Mode</th>
+        <th class="p-3">Parameters & Trial Info</th>
+        <th class="p-3">Remarks</th>
+        <th class="p-3 text-right">Actions</th>
+    </tr>
+</thead>
+            
             <div class="bg-white rounded-xl border border-zinc-200 shadow-sm overflow-hidden">
                 <div class="p-4 border-b border-zinc-200 bg-zinc-50 flex items-center justify-between">
                     <h3 class="text-sm font-bold text-zinc-900">Recent NG Logs</h3>
@@ -609,6 +621,56 @@
             <div id="rvContentArea" class="p-5 overflow-auto flex-1 flex flex-col items-center justify-center bg-zinc-100 min-h-[320px]"></div>
         </div>
     </div>
+<!-- MODAL EDIT REKOD NG INDIVIDU -->
+<div id="editNgModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) window.closeEditNgModal();">
+    <div class="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-zinc-200 p-5">
+        <div class="flex items-center justify-between pb-3 mb-4 border-b border-zinc-200">
+            <h3 class="font-bold text-zinc-900 text-base">✏️ Edit NG Record</h3>
+            <button type="button" onclick="window.closeEditNgModal()" class="text-xs font-bold px-2.5 py-1 rounded bg-zinc-100 hover:bg-zinc-200">✕ Close</button>
+        </div>
+        <form id="editNgForm" class="space-y-3 text-xs">
+            <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                    <label class="block font-semibold text-zinc-600 mb-1">Date</label>
+                    <input type="date" id="editNgDate" required class="w-full border border-zinc-300 rounded-lg p-2">
+                </div>
+                <div>
+                    <label class="block font-semibold text-zinc-600 mb-1">Time</label>
+                    <input type="time" id="editNgTime" step="1" required class="w-full border border-zinc-300 rounded-lg p-2">
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                    <label class="block font-semibold text-zinc-600 mb-1">Operator</label>
+                    <input type="text" id="editNgOperator" required class="w-full border border-zinc-300 rounded-lg p-2">
+                </div>
+                <div>
+                    <label class="block font-semibold text-zinc-600 mb-1">NG Mode</label>
+                    <select id="editNgMode" required class="w-full border border-zinc-300 rounded-lg p-2 bg-white"></select>
+                </div>
+            </div>
+            <div id="editNgDynamicParams" class="grid grid-cols-2 gap-2.5 pt-2 border-t border-zinc-100"></div>
+            <div class="grid grid-cols-2 gap-2.5 pt-2 border-t border-zinc-100">
+                <div>
+                    <label class="block font-semibold text-zinc-600 mb-1">Run Hours (Opt)</label>
+                    <input type="number" step="any" min="0" id="editNgRunHours" class="w-full border border-zinc-300 rounded-lg p-2">
+                </div>
+                <div>
+                    <label class="block font-semibold text-zinc-600 mb-1">Total Output (Opt)</label>
+                    <input type="number" step="1" min="0" id="editNgTotalOutput" class="w-full border border-zinc-300 rounded-lg p-2">
+                </div>
+            </div>
+            <div>
+                <label class="block font-semibold text-zinc-600 mb-1">Remarks</label>
+                <textarea id="editNgRemarks" rows="2" class="w-full border border-zinc-300 rounded-lg p-2"></textarea>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="window.closeEditNgModal()" class="px-4 py-2 rounded-lg font-semibold bg-zinc-100 hover:bg-zinc-200 text-zinc-700">Cancel</button>
+                <button type="submit" id="editNgSaveBtn" class="px-4 py-2 rounded-lg font-semibold bg-blue-600 hover:bg-blue-700 text-white">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
 
     <!-- SCRIPT 1: TAB NAVIGATION, SECURITY & ADMIN 15-PARAMETER BUILDER -->
     <script>
@@ -3273,51 +3335,174 @@
             }
 
             function renderRecordsTable(allParams, records) {
-                var tbody = document.getElementById('recordsTableBody');
-                if (records.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-zinc-400">No records found.</td></tr>';
-                    return;
-                }
-                tbody.innerHTML = '';
-                var enriched = records.map(function(r, idx) {
-                    var gapLabel = '-';
-                    if (idx > 0) {
-                        var t1 = toEpochMs(records[idx - 1].recorded_date, records[idx - 1].recorded_time);
-                        var t2 = toEpochMs(r.recorded_date, r.recorded_time);
-                        var mins = Math.max(1, (t2 - t1) / 60000);
-                        gapLabel = formatGapDuration(mins);
-                    }
-                    return { rec: r, gap: gapLabel };
-                });
+                var editingNgRecordId = null;
 
-                enriched.slice().reverse().forEach(function(item) {
-                    var r = item.rec;
-                    var vals = r.parameter_values || {};
-                    var tInfo = getWeekTimelineInfo(r.recorded_date);
-                    var paramStr = allParams.map(function(p) {
-                        var v = vals[p.label] !== undefined ? vals[p.label] : '-';
-                        var badgeStyle = p.type === 'text' ? 'bg-amber-50 text-amber-900 border border-amber-200' : 'bg-zinc-100 text-zinc-800';
-                        return '<span class="inline-block ' + badgeStyle + ' px-2 py-0.5 rounded text-xs mr-1 mb-1">' + p.label + ': <b>' + v + '</b></span>';
-                    }).join('');
+window.openEditNgModal = function(recordId) {
+    if (!currentProject) return;
+    var rec = rawProjectRecords.find(function(r) { return String(r.id) === String(recordId); });
+    if (!rec) return;
 
-                    if (vals._run_hours) {
-                        paramStr += '<span class="inline-block bg-purple-50 text-purple-800 border border-purple-200 px-2 py-0.5 rounded text-xs mr-1 mb-1">Run: <b>' + vals._run_hours + 'h</b></span>';
-                    }
-                    if (vals._total_output) {
-                        paramStr += '<span class="inline-block bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded text-xs mr-1 mb-1">Out: <b>' + vals._total_output + '</b></span>';
-                    }
+    editingNgRecordId = rec.id;
+    document.getElementById('editNgDate').value = rec.recorded_date || '';
+    document.getElementById('editNgTime').value = (rec.recorded_time || '08:00:00').slice(0, 8);
+    document.getElementById('editNgOperator').value = rec.operator_name || '';
+    document.getElementById('editNgRemarks').value = rec.remarks || '';
 
-                    var tr = document.createElement('tr');
-                    tr.className = 'hover:bg-zinc-50';
-                    tr.innerHTML = '<td class="p-3 whitespace-nowrap text-zinc-600"><span class="font-semibold text-zinc-800">' + tInfo.cw + '</span> • ' + formatPrettyDate(r.recorded_date) + ' ' + r.recorded_time.slice(0, 5) + '</td>' +
-                        '<td class="p-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-semibold text-xs">' + item.gap + '</span></td>' +
-                        '<td class="p-3 font-medium">' + r.operator_name + '</td>' +
-                        '<td class="p-3 font-semibold text-red-600">' + r.ng_mode + '</td>' +
-                        '<td class="p-3">' + paramStr + '</td>' +
-                        '<td class="p-3 text-zinc-500">' + (r.remarks || '-') + '</td>';
-                    tbody.appendChild(tr);
-                });
-            }
+    var modeSel = document.getElementById('editNgMode');
+    modeSel.innerHTML = '';
+    var modesList = (currentProject.ng_modes || []).slice();
+    if (rec.ng_mode && modesList.indexOf(rec.ng_mode) === -1) modesList.push(rec.ng_mode);
+    modesList.forEach(function(m) {
+        var opt = document.createElement('option');
+        opt.value = m;
+        opt.textContent = m;
+        modeSel.appendChild(opt);
+    });
+    modeSel.value = rec.ng_mode || '';
+
+    var vals = rec.parameter_values || {};
+    document.getElementById('editNgRunHours').value = vals._run_hours !== undefined ? vals._run_hours : '';
+    document.getElementById('editNgTotalOutput').value = vals._total_output !== undefined ? vals._total_output : '';
+
+    var dynWrap = document.getElementById('editNgDynamicParams');
+    dynWrap.innerHTML = '';
+    getProjectParams(currentProject).forEach(function(p) {
+        var curVal = vals[p.label] !== undefined ? vals[p.label] : '';
+        var div = document.createElement('div');
+        div.innerHTML =
+            '<label class="block font-semibold text-zinc-700 mb-1">' + p.label + '</label>' +
+            (p.type === 'text'
+                ? '<input type="text" data-edit-param="' + p.label + '" data-edit-type="text" value="' + String(curVal).replace(/"/g, '&quot;') + '" required class="edit-ng-param w-full border border-zinc-300 rounded-lg p-2">'
+                : '<input type="number" step="any" data-edit-param="' + p.label + '" data-edit-type="number" value="' + curVal + '" required class="edit-ng-param w-full border border-zinc-300 rounded-lg p-2">');
+        dynWrap.appendChild(div);
+    });
+
+    document.getElementById('editNgModal').classList.remove('hidden');
+};
+
+window.closeEditNgModal = function() {
+    editingNgRecordId = null;
+    document.getElementById('editNgModal').classList.add('hidden');
+};
+
+document.getElementById('editNgForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    if (!supabaseClient || !currentProject || !editingNgRecordId) return;
+
+    var saveBtn = document.getElementById('editNgSaveBtn');
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Saving...';
+
+    var newParams = {};
+    document.querySelectorAll('.edit-ng-param').forEach(function(inp) {
+        var lbl = inp.getAttribute('data-edit-param');
+        var typ = inp.getAttribute('data-edit-type');
+        newParams[lbl] = typ === 'text' ? inp.value.trim() : Number(inp.value);
+    });
+
+    var rh = document.getElementById('editNgRunHours').value.trim();
+    var to = document.getElementById('editNgTotalOutput').value.trim();
+    if (rh !== '' && Number(rh) > 0) newParams._run_hours = Number(rh);
+    if (to !== '' && Number(to) > 0) newParams._total_output = Number(to);
+
+    var tVal = document.getElementById('editNgTime').value;
+    if (tVal.length === 5) tVal += ':00';
+
+    var res = await supabaseClient
+        .from('ng_records')
+        .update({
+            recorded_date: document.getElementById('editNgDate').value,
+            recorded_time: tVal,
+            operator_name: document.getElementById('editNgOperator').value.trim(),
+            ng_mode: document.getElementById('editNgMode').value,
+            parameter_values: newParams,
+            remarks: document.getElementById('editNgRemarks').value.trim() || null
+        })
+        .eq('id', editingNgRecordId);
+
+    saveBtn.disabled = false;
+    saveBtn.textContent = 'Save Changes';
+
+    if (res.error) {
+        window.showAlert('Gagal kemas kini rekod: ' + res.error.message, 'error');
+    } else {
+        window.showAlert('Rekod NG berjaya dikemas kini!', 'success');
+        window.closeEditNgModal();
+        loadDashboardData(currentProject.id);
+    }
+});
+
+window.deleteNgRecord = async function(recordId) {
+    if (!supabaseClient || !currentProject) return;
+    if (!window.confirm('Adakah anda pasti mahu memadam rekod NG ini?')) return;
+
+    var res = await supabaseClient
+        .from('ng_records')
+        .delete()
+        .eq('id', recordId);
+
+    if (res.error) {
+        window.showAlert('Gagal memadam rekod (semak DELETE policy di Supabase): ' + res.error.message, 'error');
+    } else {
+        window.showAlert('Rekod NG telah dipadam.', 'success');
+        loadDashboardData(currentProject.id);
+    }
+};
+
+function renderRecordsTable(allParams, records) {
+    var tbody = document.getElementById('recordsTableBody');
+    if (records.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="p-4 text-center text-zinc-400">No records found.</td></tr>';
+        return;
+    }
+    tbody.innerHTML = '';
+    var enriched = records.map(function(r, idx) {
+        var gapLabel = '-';
+        if (idx > 0) {
+            var t1 = toEpochMs(records[idx - 1].recorded_date, records[idx - 1].recorded_time);
+            var t2 = toEpochMs(r.recorded_date, r.recorded_time);
+            var mins = Math.max(1, (t2 - t1) / 60000);
+            gapLabel = formatGapDuration(mins);
+        }
+        return { rec: r, gap: gapLabel };
+    });
+
+    enriched.slice().reverse().forEach(function(item) {
+        var r = item.rec;
+        var vals = r.parameter_values || {};
+        var tInfo = getWeekTimelineInfo(r.recorded_date);
+        var paramStr = allParams.map(function(p) {
+            var v = vals[p.label] !== undefined ? vals[p.label] : '-';
+            var badgeStyle = p.type === 'text' ? 'bg-amber-50 text-amber-900 border border-amber-200' : 'bg-zinc-100 text-zinc-800';
+            return '<span class="inline-block ' + badgeStyle + ' px-2 py-0.5 rounded text-xs mr-1 mb-1">' + p.label + ': <b>' + v + '</b></span>';
+        }).join('');
+
+        if (vals._run_hours) {
+            paramStr += '<span class="inline-block bg-purple-50 text-purple-800 border border-purple-200 px-2 py-0.5 rounded text-xs mr-1 mb-1">Run: <b>' + vals._run_hours + 'h</b></span>';
+        }
+        if (vals._total_output) {
+            paramStr += '<span class="inline-block bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded text-xs mr-1 mb-1">Out: <b>' + vals._total_output + '</b></span>';
+        }
+
+        var tr = document.createElement('tr');
+        tr.className = 'hover:bg-zinc-50';
+        tr.innerHTML =
+            '<td class="p-3 whitespace-nowrap text-zinc-600"><span class="font-semibold text-zinc-800">' + tInfo.cw + '</span> • ' + formatPrettyDate(r.recorded_date) + ' ' + r.recorded_time.slice(0, 5) + '</td>' +
+            '<td class="p-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-semibold text-xs">' + item.gap + '</span></td>' +
+            '<td class="p-3 font-medium">' + r.operator_name + '</td>' +
+            '<td class="p-3 font-semibold text-red-600">' + r.ng_mode + '</td>' +
+            '<td class="p-3">' + paramStr + '</td>' +
+            '<td class="p-3 text-zinc-500">' + (r.remarks || '-') + '</td>' +
+            '<td class="p-3 whitespace-nowrap text-right">' +
+                '<div class="inline-flex items-center gap-1.5">' +
+                    '<button type="button" onclick="window.openEditNgModal(\'' + r.id + '\')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition">Edit</button>' +
+                    '<button type="button" onclick="window.deleteNgRecord(\'' + r.id + '\')" class="px-2 py-1 rounded-lg text-xs font-bold text-red-600 bg-red-50 border border-red-200 hover:bg-red-100 transition" title="Padam Rekod">✕</button>' +
+                '</div>' +
+            '</td>';
+        tbody.appendChild(tr);
+    });
+}
+
 
             document.getElementById('btnExportCsv').addEventListener('click', function() {
                 if (!currentProject || filteredRecords.length === 0) {
