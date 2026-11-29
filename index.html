@@ -401,7 +401,7 @@
                 <div class="pb-4 mb-4 border-b border-zinc-100 flex items-center justify-between">
                     <div>
                         <h1 class="text-lg font-bold text-zinc-900">Register & Manage Projects</h1>
-                        <p class="text-xs text-zinc-500">Create a new project or click <b>Edit</b> on an active project below to modify.</p>
+                        <p class="text-xs text-zinc-500">Declare Project Name, Line, Process [PN], and Category (auto-assigned).</p>
                     </div>
                     <button type="button" id="btnLockAdmin" onclick="app.lockAdmin()" class="hidden px-3 py-1.5 rounded-lg text-xs font-semibold bg-zinc-100 hover:bg-zinc-200 text-zinc-700 transition">Lock Admin</button>
                 </div>
@@ -427,8 +427,41 @@
                     <form id="adminForm" class="space-y-4">
                         <div>
                             <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-600 mb-1">Project / Machine Name <span class="text-red-500">*</span></label>
-                            <input type="text" id="adminProjectTitle" required placeholder="e.g. Solder Machine 1" class="w-full border border-zinc-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-zinc-900">
+                            <input type="text" id="adminProjectTitle" required placeholder="e.g. Screwing Robot 1 Trial / Solder Machine 1" class="w-full border border-zinc-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-zinc-900">
                         </div>
+
+                        <!-- INTERLOCKED: LINE -> PROCESS [PN] -> CATEGORY (AUTO-ASSIGN) -->
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-xl bg-zinc-50 border border-zinc-200">
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-600 mb-1">Line <span class="text-red-500">*</span></label>
+                                <select id="adminLineSelect" required class="w-full border border-zinc-300 rounded-lg p-2 text-xs sm:text-sm bg-white font-semibold outline-none focus:ring-2 focus:ring-zinc-900">
+                                    <option value="">-- Select Line --</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-600 mb-1">Process [PN] <span class="text-red-500">*</span></label>
+                                <select id="adminProcessSelect" required disabled class="w-full border border-zinc-300 rounded-lg p-2 text-xs sm:text-sm bg-zinc-100 disabled:cursor-not-allowed outline-none focus:ring-2 focus:ring-zinc-900">
+                                    <option value="">Select Line First</option>
+                                </select>
+                            </div>
+                            <div>
+                                <div class="flex items-center justify-between mb-1">
+                                    <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-600">Category <span class="text-red-500">*</span></label>
+                                    <span id="adminCatAutoBadge" class="hidden text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800">Auto</span>
+                                </div>
+                                <select id="adminCategorySelect" required class="w-full border border-zinc-300 rounded-lg p-2 text-xs sm:text-sm bg-white font-semibold outline-none focus:ring-2 focus:ring-zinc-900">
+                                    <option value="">-- Auto / Select --</option>
+                                    <option value="NEJIROBO">NEJIROBO</option>
+                                    <option value="PASTING">PASTING</option>
+                                    <option value="SOLDER">SOLDER</option>
+                                    <option value="TESTER">TESTER</option>
+                                    <option value="CAMERA">CAMERA</option>
+                                    <option value="GENERAL PROCESS">GENERAL PROCESS</option>
+                                    <option value="OTHERS">OTHERS</option>
+                                </select>
+                            </div>
+                        </div>
+
                         <div>
                             <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-600 mb-1">NG Modes (Separate with commas ,) <span class="text-red-500">*</span></label>
                             <input type="text" id="adminNgModes" required placeholder="e.g. solder ball, solder not rise up, solder overflow" class="w-full border border-zinc-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-zinc-900">
@@ -444,14 +477,36 @@
                         </div>
                     </form>
 
-                    <div class="pt-5 border-t border-zinc-200">
-                        <div class="flex items-center justify-between mb-3">
-                            <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-500">Active Projects (Click Edit to Modify)</h3>
+                    <!-- ACTIVE PROJECTS WITH ADMIN-ONLY FILTER -->
+                    <div class="pt-5 border-t border-zinc-200 space-y-3">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-500">Active Projects (Filter & Edit)</h3>
                             <div class="flex items-center gap-2">
                                 <span id="projectCountBadge" class="text-[11px] font-semibold text-zinc-500">0 Projects</span>
                                 <button type="button" onclick="app.refreshProjects(false)" class="text-[11px] font-semibold text-blue-600 hover:underline">↻ Reload</button>
                             </div>
                         </div>
+
+                        <!-- Admin Filter Bar -->
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 p-2.5 rounded-lg bg-zinc-100/80 border border-zinc-200">
+                            <select id="adminFilterLine" class="border border-zinc-300 rounded-md px-2.5 py-1.5 text-xs bg-white font-medium outline-none">
+                                <option value="all">Filter: All Lines</option>
+                            </select>
+                            <select id="adminFilterProcess" class="border border-zinc-300 rounded-md px-2.5 py-1.5 text-xs bg-white font-medium outline-none">
+                                <option value="all">Filter: All Processes [PN]</option>
+                            </select>
+                            <select id="adminFilterCategory" class="border border-zinc-300 rounded-md px-2.5 py-1.5 text-xs bg-white font-medium outline-none">
+                                <option value="all">Filter: All Categories</option>
+                                <option value="NEJIROBO">NEJIROBO</option>
+                                <option value="PASTING">PASTING</option>
+                                <option value="SOLDER">SOLDER</option>
+                                <option value="TESTER">TESTER</option>
+                                <option value="CAMERA">CAMERA</option>
+                                <option value="GENERAL PROCESS">GENERAL PROCESS</option>
+                                <option value="OTHERS">OTHERS</option>
+                            </select>
+                        </div>
+
                         <div id="adminProjectList" class="space-y-2 text-sm"><p class="text-xs text-zinc-400">Loading projects...</p></div>
                     </div>
                 </div>
@@ -511,7 +566,7 @@
 
     <script>
     (() => {
-        // ================= CONFIGURATION =================
+        // ================= CONFIGURATION & LINE > PROCESS > CATEGORY MASTER DATA =================
         const CFG = {
             ADMIN_PASS: 'mesin2026',
             SB_URL: 'https://wihhqdofojauoujjrscp.supabase.co',
@@ -525,6 +580,52 @@
             MONTHS: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
             COLORS: ['#ef4444', '#f59e0b', '#3b82f6', '#10b981', '#8b5cf6', '#06b6d4', '#f97316', '#ec4899', '#475569', '#14b8a6']
         };
+
+        const LINE_MASTER = {
+            '2': {
+                NEJIROBO: ['NEJIROBO 1', 'NEJIROBO 1-1', 'NEJIROBO 1-2', 'NEJIROBO 2', 'NEJIROBO 2-1', 'NEJIROBO 2-2', 'NEJIROBO 3', 'NEJIROBO 3-1', 'NEJIROBO 3-2'],
+                PASTING: ['GAP FILLER', 'GAP FILLER 1', 'GAP FILLER 2', 'HUMISEAL', 'RTV', 'RTV 1', 'RTV 2'],
+                SOLDER: ['AOI', 'BEFORE AOI', 'SOLDER DIP', 'SOLDER DIP -1', 'SOLDER VISUAL', 'SOLDER VISUAL 1'],
+                TESTER: ['CALIBRATION 1', 'CALIBRATION 2', 'FCT', 'HIPOT', 'ICT', 'QUIESCENT CURRENT', 'QUIESCENT CURRENT 1', 'QUIESCENT CURRENT 2', 'SAMPLING', 'T2-1', 'T2-2', 'TRT', 'TRT 1', 'TRT 2']
+            },
+            '3': {
+                NEJIROBO: ['NEJIROBO 1', 'NEJIROBO 1-1', 'NEJIROBO 1-2', 'NEJIROBO 2', 'NEJIROBO 2-1', 'NEJIROBO 2-2', 'NEJIROBO 3', 'NEJIROBO 3-1', 'NEJIROBO 3-2'],
+                PASTING: ['GAP FILLER', 'GAP FILLER 1', 'GAP FILLER 2', 'HUMISEAL', 'RTV', 'RTV 1', 'RTV 2'],
+                SOLDER: ['AOI', 'BEFORE AOI', 'SOLDER DIP', 'SOLDER DIP 1', 'SOLDER DIP 2', 'SOLDER VISUAL', 'SOLDER VISUAL 1'],
+                TESTER: ['FCT', 'HIPOT', 'HIPOT 1', 'HIPOT 2', 'ICT', 'QUIESCENT CURRENT', 'QUIESCENT CURRENT 1', 'QUIESCENT CURRENT 2', 'SAMPLING', 'T2-1', 'T2-2', 'TRT', 'TRT 1', 'TRT 2']
+            },
+            '5': {
+                NEJIROBO: ['PN3007 MANUAL SCREWING', 'PN302 SCREWING ROBOT 1', 'PN304 SCREWING ROBOT 2', 'PN305 SCREWING ROBOT 4', 'PN307-5 SCREWING ROBOT 3-0', 'PN308 SCREWING ROBOT 3-1', 'PN309 SCREWING ROBOT 3-2', 'PN407 SCREWING ROBOT 4', 'PN409 SCREWING ROBOT 5', 'PN411 SCREWING ROBOT 6-1', 'PN412 SCREWING ROBOT 6-2', 'PN413 SCREWING ROBOT 6-3', 'PN418 SCREWING ROBOT 7', 'PN419 SCREWING ROBOT 8'],
+                PASTING: ['PN207 HUMISEAL', 'PN306 GASKET PASTING 1', 'PN403 THERMAL COMPOUND PASTING', 'PN404 GAP FILLER PASTING', 'PN415 RTV PASTING', 'PN416 GASKET PASTING 2'],
+                SOLDER: ['PN204 AOI & VISUAL INSPECTION'],
+                TESTER: ['PN205 ICT', 'PN206 FCT', 'PN501-A CABLE CONNECTION', 'PN501-B CABLE CONNECTION', 'PN502-A INSULATION RESISTANCE AND ISOLATION TEST', 'PN502-B INSULATION RESISTANCE AND ISOLATION TEST', 'PN503-A KEY OFF ENERGY CONSUMPTION', 'PN503-B KEY OFF ENERGY CONSUMPTION', 'PN504-A FINAL PERFORMANCE TEST', 'PN504-B FINAL PERFORMANCE TEST', 'PROCESS DECAY', 'SAMPLING']
+            },
+            '6': {
+                NEJIROBO: ['PN302 SCREWING ROBOT 1', 'PN307 SCREWING ROBOT 2', 'PN311 SCREWING ROBOT 3-1', 'PN312 SCREWING ROBOT 3-2', 'PN408 SCREWING ROBOT 4', 'PN412 SCREWING ROBOT 5', 'PN414 ASSY 6', 'PN415 SCREWING ROBOT 6', 'PN421 SCREWING ROBOT 7-1', 'PN422 SCREWING ROBOT 7-2'],
+                PASTING: ['PN207 HUMISEAL1', 'PN207 HUMISEAL2', 'PN305 GASKET PASTING 1', 'PN309 GASKET PASTING 2', 'PN403 THERMAL COMPOUND PASTING 1', 'PN406 THERMAL COMPOUND PASTING 2', 'PN410 THERMAL COMPOUND PASTING 3', 'PN417 RTV PASTING', 'PN419 GASKET PASTING 3'],
+                SOLDER: ['PN203 SOLDER DIP', 'PN204 AOI & VISUAL INSPECTION', 'SOLDER VISUAL 200%'],
+                TESTER: ['L6 BURN IN 1-1', 'L6 BURN IN 1-2', 'L6 BURN IN 1-3', 'L6 BURN IN 1-4', 'L6 BURN IN 2-1', 'L6 BURN IN 2-2', 'L6 BURN IN 2-3', 'L6 BURN IN 2-4', 'L6 BURN IN 3-1', 'L6 BURN IN 3-2', 'L6 BURN IN 3-3', 'L6 BURN IN 3-4', 'PN501-A CABLE CONNECTION', 'PN502-A INSULATION RESISTANCE & ISOLATION TEST', 'PN502-B INSULATION RESISTANCE & ISOLATION TEST', 'PN503-A FPT 1', 'PN503-B FPT 1', 'PN504-A FPT 2', 'PN504-B FPT 2', 'PN505-A FPT 3', 'PN505-B FPT 3', 'SAMPLING']
+            },
+            '7': {
+                NEJIROBO: ['PN304 SCREWING ROBOT 2-1', 'PN308 SCREWING ROBOT 3-1', 'PN309 SCREWING ROBOT 3-2', 'PN310 SCREWING ROBOT 3-3', 'PN408 SCREWING ROBOT 4-1', 'PN409 SCREWING ROBOT 4-2', 'PN412 SCREWING ROBOT 5', 'PN414 ASSY 6-2', 'PN415 SCREWING ROBOT 6-1', 'PN416 SCREWING ROBOT 6-2', 'PN417 SCREWING ROBOT 6-3', 'PN418 SCREWING ROBOT 6-4', 'PN424 SCREWING ROBOT 7-1', 'PN425 SCREWING ROBOT 7-2', 'PN426 SCREWING ROBOT 8'],
+                PASTING: ['PN207 HUMISEAL PASTING', 'PN306 BOTTOM GASKET PASTING', 'PN403 THERMAL COMPOUND PASTING 1', 'PN404 THERMAL COMPOUND PASTING 2', 'PN405 GAP FILLER PASTING', 'PN421 RTV PASTING', 'PN422 TOP GASKET PASTING'],
+                SOLDER: ['PN204 AOI AND VISUAL INSPECTION'],
+                TESTER: ['PN205 ICT', 'PN206-1 FCT-PCB ISOLATION', 'PN206-2 FCT-SELFTEST', 'PN206-3 FCT-REFLASH', 'PN501-A CABLE CONNECTION', 'PN502-A INSULATION RESISTANCE AND ISOLATION TEST', 'PN502-B INSULATION RESISTANCE AND ISOLATION TEST', 'PN503-A KEY OFF ENERGY CONSUMPTION', 'PN503-B KEY OFF ENERGY CONSUMPTION', 'PN504-A FINAL PERFORMANCE TEST', 'PN504-B FINAL PERFORMANCE TEST', 'PN505-A CABLE DISCONNECTION', 'SAMPLING']
+            },
+            '11': {
+                NEJIROBO: ['PN308-1 SCREWING ROBOT 1', 'PN308-2 SCREWING ROBOT 2', 'PN308-3 SCREWING ROBOT 3', 'PN408-1 SCREWING ROBOT 4', 'PN408-2 SCREWING ROBOT 5', 'PN410-1 SCREWING ROBOT 6', 'PN410-2 SCREWING ROBOT 7', 'PN412-1 SCREWING ROBOT 8', 'PN412-2 SCREWING ROBOT 9', 'PN415 HV CONNECTOR SCREWING', 'PN420-1 SCREWING ROBOT 9', 'PN420-2 SCREWING ROBOT 9'],
+                PASTING: ['PN306-1 GASKET PASTING', 'PN306-2 GASKET PASTING', 'PN403-1 THERMAL COMPOUND', 'PN403-2 THERMAL COMPOUND', 'PN404-1 GAP FILLER', 'PN404-2 GAP FILLER', 'PN416-1 RTV PASTING', 'PN416-2 RTV PASTING', 'PN417-1 GASKET PASTING', 'PN417-2 GASKET PASTING'],
+                SOLDER: ['PN204-2 SOLDER VISUAL'],
+                TESTER: ['PN205 ICT', 'PN206 FCT', 'PN502-1 ISOLATION TEST', 'PN502-2 ISOLATION TEST', 'PN503-1 KEY OFF ENERGY CONSUMPTION', 'PN503-2 KEY OFF ENERGY CONSUMPTION', 'PN504-1 FINAL PERFORMANCE TEST', 'PN504-2 FINAL PERFORMANCE TEST']
+            },
+            '12': {
+                NEJIROBO: ['PN305-1 BOTTOM COVER SCREWING 1', 'PN305-2 BOTTOM COVER SCREWING 2', 'PN406-1 FILTER PCB SCREWING 1', 'PN406-2 FILTER PCB SCREWING 2', 'PN412-1 POWER PCB SCREWING 1', 'PN412-2 POWER PCB SCREWING 2', 'PN414 PART SCREWING', 'PN421 PART SCREWING', 'PN422-1 PART SCREWING 1', 'PN422-2 PART SCREWING 2', 'PN426-1 TOP COVER SCREWING 1', 'PN426-2 TOP COVER SCREWING 2'],
+                PASTING: ['PN219 HUMISEAL BACK', 'PN220 HUMISEAL FRONT', 'PN303 GASKET PASTING', 'PN402 THERMAL COMPOUND PASTING 1', 'PN408 RTV PASTING', 'PN410 THERMAL COMPOUND PASTING 2', 'PN419-1 RTV PASTING', 'PN419-2 GASKET FILLING', 'PN420 RTV FILLING 2 / GASKET FILLING 2', 'PN424 GASKET PASTING 3'],
+                SOLDER: ['PN212-1 AOI-1', 'PN212-2 AOI-2', 'PN213 VISUAL CHECK', 'VISUAL 200'],
+                TESTER: ['BURN IN LC202', 'BURN IN LC203', 'BURN IN LC401', 'BURN IN LC402', 'BURN IN LC403', 'BURN IN LC404', 'PN215 ICT : CONTROL PCB', 'PN216-1 FCT : CONTROL PCB', 'PN217 ICT : POWER PCB', 'PN218-1 FCT : POWER PCB', 'PN218-3 FCT : POWER PCB', 'PN218-4 FCT : POWER PCB', 'PN502-2 ISOLATION', 'PN505-2 EOL SAMPLE TEST 2', 'PN506-2 T21 EOL SIMPLE TEST 2', 'PN506-3 T21 EOL SIMPLE TEST 3', 'PN506-4 T21 EOL SIMPLE TEST 4', 'PN510-1 T23 EOL FUNCTION TEST 1', 'PN511-1 T24 EOL FUNCTION TEST 2', 'SAMPLING']
+            }
+        };
+        const SORTED_LINES = Object.keys(LINE_MASTER).sort((a, b) => +a - +b);
 
         const $ = id => document.getElementById(id);
         const $$ = sel => document.querySelectorAll(sel);
@@ -621,6 +722,10 @@
         };
 
         const getParams = proj => (proj?.parameter_labels || []).map(x => typeof x === 'string' ? { label: x.trim(), type: 'number' } : x?.label ? { label: String(x.label).trim(), type: x.type === 'text' ? 'text' : 'number' } : null).filter(x => x?.label);
+        const getProjMeta = proj => {
+            const m = (proj?.parameter_labels || []).find(x => x?._meta) || {};
+            return { line: String(proj?.line || m.line || ''), process: String(proj?.process || m.process || ''), category: String(proj?.category || m.category || '') };
+        };
 
         const calcStats = arr => {
             const v = arr.filter(x => x !== null && x !== undefined && x !== '' && !isNaN(x)).map(Number);
@@ -643,6 +748,107 @@
             recs.forEach(r => { const out = +(r.parameter_values?._total_output); if (out > 0) totalOutput += out; });
             acts.forEach(a => { const out = +(a.totalOutput); if (out > 0) totalOutput += out; });
             return { totalOutput, defectRatePct: totalOutput > 0 ? (recs.length / totalOutput) * 100 : null };
+        }
+
+        // ================= INTERLOCKED LINE > PROCESS > CATEGORY (ADMIN) =================
+        function initAdminLineDropdowns() {
+            const lineOpts = SORTED_LINES.map(l => `<option value="${l}">Line ${l}</option>`).join('');
+            $('adminLineSelect').innerHTML = '<option value="">-- Select Line --</option>' + lineOpts;
+            $('adminFilterLine').innerHTML = '<option value="all">Filter: All Lines</option>' + lineOpts;
+            updateAdminFilterProcessOpts();
+        }
+
+        function onAdminLineChange(selectedLine, preserveProcess = '') {
+            const procSel = $('adminProcessSelect');
+            const catSel = $('adminCategorySelect');
+            $('adminCatAutoBadge').classList.add('hidden');
+
+            if (!selectedLine || !LINE_MASTER[selectedLine]) {
+                procSel.innerHTML = '<option value="">Select Line First</option>';
+                procSel.disabled = true;
+                procSel.className = 'w-full border border-zinc-300 rounded-lg p-2 text-xs sm:text-sm bg-zinc-100 disabled:cursor-not-allowed outline-none focus:ring-2 focus:ring-zinc-900';
+                catSel.value = '';
+                return;
+            }
+
+            const catGroups = LINE_MASTER[selectedLine];
+            let html = '<option value="">-- Select Process [PN] --</option>';
+            Object.entries(catGroups).forEach(([cat, procs]) => {
+                html += `<optgroup label="${cat}">` + procs.map(p => `<option value="${p}" data-cat="${cat}">${p}</option>`).join('') + `</optgroup>`;
+            });
+            procSel.innerHTML = html;
+            procSel.disabled = false;
+            procSel.className = 'w-full border border-zinc-300 rounded-lg p-2 text-xs sm:text-sm bg-white font-medium outline-none focus:ring-2 focus:ring-zinc-900';
+
+            if (preserveProcess) {
+                procSel.value = preserveProcess;
+                if (!procSel.value && preserveProcess) {
+                    const extra = new Option(preserveProcess, preserveProcess, true, true);
+                    procSel.add(extra);
+                }
+                onAdminProcessChange();
+            } else {
+                catSel.value = '';
+            }
+        }
+
+        function onAdminProcessChange() {
+            const procSel = $('adminProcessSelect');
+            const opt = procSel.selectedOptions?.[0];
+            const autoCat = opt?.dataset?.cat || '';
+            if (autoCat) {
+                $('adminCategorySelect').value = autoCat;
+                $('adminCatAutoBadge').classList.remove('hidden');
+            } else {
+                $('adminCatAutoBadge').classList.add('hidden');
+            }
+        }
+
+        function updateAdminFilterProcessOpts() {
+            const fl = $('adminFilterLine').value;
+            const prev = $('adminFilterProcess').value;
+            const set = new Set();
+            const lines = fl !== 'all' && LINE_MASTER[fl] ? [fl] : SORTED_LINES;
+            lines.forEach(l => Object.values(LINE_MASTER[l]).forEach(arr => arr.forEach(p => set.add(p))));
+            state.projects.forEach(p => { const m = getProjMeta(p); if (m.process && (fl === 'all' || m.line === fl)) set.add(m.process); });
+            $('adminFilterProcess').innerHTML = '<option value="all">Filter: All Processes [PN]</option>' + [...set].map(p => `<option value="${p}">${p}</option>`).join('');
+            if ([...set].includes(prev)) $('adminFilterProcess').value = prev;
+        }
+
+        function renderAdminProjectsList() {
+            const fl = $('adminFilterLine').value;
+            const fp = $('adminFilterProcess').value;
+            const fc = $('adminFilterCategory').value;
+
+            const list = state.projects.filter(p => {
+                const m = getProjMeta(p);
+                if (fl !== 'all' && m.line !== fl) return false;
+                if (fp !== 'all' && m.process !== fp) return false;
+                if (fc !== 'all' && m.category !== fc) return false;
+                return true;
+            });
+
+            $('projectCountBadge').textContent = `${list.length} / ${state.projects.length} Projects`;
+            $('adminProjectList').innerHTML = list.length ? list.map(p => {
+                const t = p.project_title || p.name || `Project #${p.id}`, ps = getParams(p), m = getProjMeta(p);
+                const badges = [
+                    m.line && `<span class="px-2 py-0.5 rounded bg-zinc-200 text-zinc-800 font-bold">Line ${m.line}</span>`,
+                    m.process && `<span class="px-2 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200 font-semibold">${m.process}</span>`,
+                    m.category && `<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold">${m.category}</span>`
+                ].filter(Boolean).join(' ');
+                return `<div class="flex items-center justify-between gap-3 p-3 bg-zinc-50 rounded-lg border border-zinc-200">
+                    <div class="min-w-0 flex-1 space-y-1">
+                        <p class="font-semibold text-zinc-900 truncate">${t}</p>
+                        ${badges ? `<div class="flex flex-wrap items-center gap-1 text-[10px]">${badges}</div>` : ''}
+                        <p class="text-xs text-zinc-500 truncate">Params (${ps.length}): ${ps.map(x => `${x.label} [${x.type === 'text' ? 'Text' : 'Num'}]`).join(', ') || '-'}</p>
+                        <p class="text-[11px] text-zinc-400 truncate">NG Modes: ${(p.ng_modes || []).join(', ') || '-'}</p>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" onclick="app.startEditProject('${p.id}')" class="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg text-xs font-semibold transition">Edit</button>
+                        <button type="button" onclick="app.deleteProject('${p.id}', '${t.replace(/'/g, "\\'")}')" class="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-lg text-xs font-semibold transition">Delete</button>
+                    </div>
+                </div>`;
+            }).join('') : '<div class="p-4 rounded-lg border border-dashed border-zinc-300 text-center text-xs text-zinc-500">No projects match the selected Admin filter.</div>';
         }
 
         // ================= EXCEL BULK IMPORT =================
@@ -1188,7 +1394,6 @@
             $('statTopMode').textContent = `${topM} (${topC})`;
             $('statTopModePct').textContent = `${((topC / recs.length) * 100).toFixed(1)}% of total NGs`;
 
-            // Smart Insights (Output-Normalized Only)
             const insights = [`<b>Top Priority (80/20):</b> <b>${topM}</b> causes <b>${((topC / recs.length) * 100).toFixed(0)}%</b> of all defects.${om.defectRatePct !== null ? ` Overall NG Rate is <b>${om.defectRatePct.toFixed(2)}%</b> (${recs.length} NGs out of ${om.totalOutput} output units).` : ''}`];
             const byD = {}; recs.forEach(r => (byD[r.recorded_date] ??= []).push(r));
             const dates = Object.keys(byD).sort();
@@ -1279,6 +1484,7 @@
             },
             cancelEditProject() {
                 state.editProjId = null; $('adminProjectTitle').value = ''; $('adminNgModes').value = '';
+                $('adminLineSelect').value = ''; onAdminLineChange('');
                 $('editModeBanner').classList.add('hidden'); $('adminCancelBtn').classList.add('hidden');
                 $('adminSubmitBtn').textContent = 'Save New Project'; $('adminSubmitBtn').className = 'flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg text-sm shadow-sm transition';
                 for (let i = 1; i <= 15; i++) { $(`adminParam${i}`).value = i === 1 ? 'Motion 1' : i === 2 ? 'Motion 2' : ''; $(`adminParam${i}`).dataset.orig = ''; setParamBtn($(`adminParamTypeBtn${i}`), 'number'); }
@@ -1286,6 +1492,11 @@
             startEditProject(pid) {
                 const p = state.projects.find(x => String(x.id) === String(pid)); if (!p) return;
                 state.editProjId = p.id; $('adminProjectTitle').value = p.project_title || ''; $('adminNgModes').value = (p.ng_modes || []).join(', ');
+                const meta = getProjMeta(p);
+                $('adminLineSelect').value = meta.line || '';
+                onAdminLineChange(meta.line, meta.process);
+                if (meta.category) $('adminCategorySelect').value = meta.category;
+
                 const ps = getParams(p);
                 for (let i = 1; i <= 15; i++) {
                     const it = ps[i - 1], inp = $(`adminParam${i}`);
@@ -1314,21 +1525,8 @@
                 $('projectSelect').innerHTML = '<option value="">-- Select Machine / Project --</option>' + opts;
                 $('dashboardProjectSelect').innerHTML = '<option value="">-- Select Project --</option>' + opts;
 
-                $('projectCountBadge').textContent = `${state.projects.length} ${state.projects.length === 1 ? 'Project' : 'Projects'}`;
-                $('adminProjectList').innerHTML = state.projects.length ? state.projects.map(p => {
-                    const t = p.project_title || p.name || `Project #${p.id}`, ps = getParams(p);
-                    return `<div class="flex items-center justify-between gap-3 p-3 bg-zinc-50 rounded-lg border border-zinc-200">
-                        <div class="min-w-0 flex-1">
-                            <p class="font-semibold text-zinc-900 truncate">${t}</p>
-                            <p class="text-xs text-zinc-500 truncate">Params (${ps.length}): ${ps.map(x => `${x.label} [${x.type === 'text' ? 'Text' : 'Num'}]`).join(', ') || '-'}</p>
-                            <p class="text-[11px] text-zinc-400 truncate">NG Modes: ${(p.ng_modes || []).join(', ') || '-'}</p>
-                        </div>
-                        <div class="flex items-center gap-1.5 shrink-0">
-                            <button type="button" onclick="app.startEditProject('${p.id}')" class="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg text-xs font-semibold transition">Edit</button>
-                            <button type="button" onclick="app.deleteProject('${p.id}', '${t.replace(/'/g, "\\'")}')" class="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-lg text-xs font-semibold transition">Delete</button>
-                        </div>
-                    </div>`;
-                }).join('') : '<div class="p-4 rounded-lg border border-dashed border-zinc-300 text-center text-xs text-zinc-500">No projects found in table "ng_projects".</div>';
+                updateAdminFilterProcessOpts();
+                renderAdminProjectsList();
 
                 if (prevOp && state.projects.some(p => String(p.id) === String(prevOp))) { $('projectSelect').value = prevOp; renderOpFields(prevOp, true); } else renderOpFields('', false);
                 if (prevDash && state.projects.some(p => String(p.id) === String(prevDash))) $('dashboardProjectSelect').value = prevDash;
@@ -1453,12 +1651,23 @@
         $('scatterXSelect').onchange = renderScatterAndPareto;
         $('scatterYSelect').onchange = renderScatterAndPareto;
 
+        // Admin Interlocked Dropdowns & Admin List Filters
+        $('adminLineSelect').onchange = function() { onAdminLineChange(this.value); };
+        $('adminProcessSelect').onchange = onAdminProcessChange;
+        $('adminCategorySelect').onchange = () => $('adminCatAutoBadge').classList.add('hidden');
+        $('adminFilterLine').onchange = () => { updateAdminFilterProcessOpts(); renderAdminProjectsList(); };
+        $('adminFilterProcess').onchange = renderAdminProjectsList;
+        $('adminFilterCategory').onchange = renderAdminProjectsList;
+
         // Admin Form Submit
         $('adminForm').onsubmit = async e => {
             e.preventDefault();
             const title = $('adminProjectTitle').value.trim();
+            const line = $('adminLineSelect').value;
+            const process = $('adminProcessSelect').value;
+            const category = $('adminCategorySelect').value;
             const ng_modes = $('adminNgModes').value.split(',').map(m => m.trim()).filter(Boolean);
-            const parameter_labels = [], renamed = {};
+            const parameter_labels = [{ _meta: true, line, process, category }], renamed = {};
             for (let i = 1; i <= 15; i++) {
                 const inp = $(`adminParam${i}`), lbl = inp.value.trim(), orig = inp.dataset.orig.trim(), type = $(`adminParamTypeBtn${i}`).dataset.type;
                 if (lbl) { parameter_labels.push({ label: lbl, type }); if (state.editProjId && orig && orig !== lbl) renamed[orig] = lbl; }
@@ -1479,7 +1688,7 @@
             } else {
                 const { error } = await sb.from('ng_projects').insert([{ project_title: title, parameter_labels, ng_modes, is_active: true }]);
                 if (error) return showAlert('Failed to save project: ' + error.message, 'error');
-                showAlert(`New project saved with ${parameter_labels.length} parameters!`); app.cancelEditProject(); app.refreshProjects(false);
+                showAlert(`New project "${title}" saved (Line ${line} • ${process} • ${category})!`); app.cancelEditProject(); app.refreshProjects(false);
             }
         };
 
@@ -1563,6 +1772,7 @@
         };
 
         // Init
+        initAdminLineDropdowns();
         setNow();
         app.refreshProjects(false);
     })();
