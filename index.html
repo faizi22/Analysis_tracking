@@ -15,157 +15,279 @@
     </style>
 </head>
 <body class="bg-zinc-50 min-h-screen text-zinc-900 antialiased">
-    <!-- KANDUNGAN HTML ANDA (TIADA PERUBAHAN) DARI BARIS 18 HINGGA 1146 -->
-    <!-- ... (Sila salin semua kandungan <header>, <main>, dan <div> modal dari kod asal anda di sini) ... -->
-    <!-- Saya akan mulakan terus dari bahagian <script> untuk menunjukkan perubahan -->
-    
-    <!-- (PASTIKAN SEMUA KANDUNGAN HTML ANDA SEHINGGA SEBELUM <script> PERTAMA DISALIN DI SINI) -->
-
-    <!-- ================= KOD HTML PENUH ANDA DI SINI ================= -->
+    <!-- Top Navigation -->
     <header class="bg-white border-b border-zinc-200 sticky top-0 z-30">
-        <!-- ... kandungan header ... -->
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 flex items-center justify-between h-14">
+            <div class="flex items-center gap-2">
+                <div class="w-2.5 h-2.5 rounded-full bg-blue-600"></div>
+                <span class="font-bold tracking-tight text-sm sm:text-base">NG Tracker</span>
+            </div>
+            <nav class="flex space-x-1">
+                <button type="button" id="tabOperator" onclick="window.switchAppTab('operator')" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-zinc-900 text-white transition">
+                    Operator Input
+                </button>
+                <button type="button" id="tabDashboard" onclick="window.switchAppTab('dashboard')" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-zinc-500 hover:text-zinc-900 transition">
+                    Dashboard
+                </button>
+                <button type="button" id="tabAdmin" onclick="window.switchAppTab('admin')" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-zinc-500 hover:text-zinc-900 transition">
+                    Admin
+                </button>
+            </nav>
+        </div>
     </header>
+
     <main class="max-w-6xl mx-auto p-4 sm:p-6">
-        <!-- ... kandungan main ... -->
-    </main>
-    <div id="reportViewerModal" class="hidden ...">
-        <!-- ... kandungan modal ... -->
-    </div>
-    <!-- ================= AKHIR KOD HTML ================= -->
+        <!-- Alert Box -->
+        <div id="alertBox" class="hidden mb-4 p-3 rounded-lg text-sm font-medium"></div>
 
+        <!-- ================= SECTION 1: OPERATOR INPUT ================= -->
+        <div id="sectionOperator" class="max-w-xl mx-auto bg-white border border-zinc-200 rounded-xl shadow-sm p-6 mt-2">
+            <div class="mb-5">
+                <h1 class="text-lg font-bold text-zinc-900">Log NG & Machine Parameters</h1>
+                <p class="text-xs text-zinc-500 mt-0.5">Select a machine and enter parameter values when an NG happens.</p>
+            </div>
+            <form id="ngForm" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-600 mb-1.5">Machine / Project <span class="text-red-500">*</span></label>
+                    <select id="projectSelect" required class="w-full border border-zinc-300 rounded-lg p-2.5 text-sm bg-white focus:ring-2 focus:ring-zinc-900 outline-none">
+                        <option value="">Loading projects...</option>
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-600 mb-1.5">Date</label>
+                        <input type="date" id="recordedDate" required class="w-full border border-zinc-300 rounded-lg p-2 text-sm bg-zinc-50">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-600 mb-1.5">Time</label>
+                        <input type="time" id="recordedTime" step="1" required class="w-full border border-zinc-300 rounded-lg p-2 text-sm bg-zinc-50">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-600 mb-1.5">Operator ID / Name <span class="text-red-500">*</span></label>
+                        <input type="text" id="operatorName" required placeholder="e.g. OP-102" class="w-full border border-zinc-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-zinc-900 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-600 mb-1.5">NG Mode (Defect) <span class="text-red-500">*</span></label>
+                        <select id="ngModeSelect" required disabled class="w-full border border-zinc-300 rounded-lg p-2.5 text-sm bg-zinc-100 disabled:cursor-not-allowed">
+                            <option value="">Select Project First</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="dynamicParamsContainer" class="space-y-3 pt-3 border-t border-zinc-100 hidden">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold uppercase tracking-wider text-blue-600">Machine Parameters</span>
+                        <span class="text-[11px] text-zinc-400">Follow input type shown</span>
+                    </div>
+                    <div id="dynamicFields" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+                </div>
+                <div class="pt-3 border-t border-zinc-100">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-zinc-500">Trial / Shift Exposure (Optional)</span>
+                        <span class="text-[11px] text-zinc-400">For exact NG/hr & Defect %</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-medium text-zinc-600 mb-1">Run Hours (Opt)</label>
+                            <input type="number" step="any" min="0" id="ngRunHours" placeholder="e.g. 1.5" class="w-full border border-zinc-300 rounded-lg p-2 text-sm bg-zinc-50/60 focus:bg-white focus:ring-2 focus:ring-zinc-900 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-medium text-zinc-600 mb-1">Total Output Units (Opt)</label>
+                            <input type="number" step="1" min="0" id="ngTotalOutput" placeholder="e.g. 500" class="w-full border border-zinc-300 rounded-lg p-2 text-sm bg-zinc-50/60 focus:bg-white focus:ring-2 focus:ring-zinc-900 outline-none">
+                        </div>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-600 mb-1.5">Remarks (Optional)</label>
+                    <textarea id="remarks" rows="2" placeholder="Action taken or notes..." class="w-full border border-zinc-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-zinc-900 outline-none"></textarea>
+                </div>
+                <button type="submit" id="submitBtn" class="w-full bg-zinc-900 hover:bg-zinc-800 text-white font-semibold py-2.5 rounded-lg text-sm shadow-sm transition">
+                    Save NG Record
+                </button>
+            </form>
+        </div>
 
-    <!-- SCRIPT 1: TAB NAVIGATION, SECURITY & ADMIN 15-PARAMETER BUILDER (TIADA PERUBAHAN) -->
-    <script>
-        var ADMIN_PASSWORD = 'mesin2026';
-        // ... (Salin semua kod JavaScript dari SCRIPT 1 asal anda di sini) ...
-        window.initAdminParamSlots();
-        window.setCurrentDateTime();
-    </script>
-
-    <!-- SCRIPT 2: SUPABASE, R2 REPORT UPLOAD, & ANALYTICS (DENGAN PERUBAHAN) -->
-    <script>
-        (function() {
-            // ================= KONFIGURASI SUPABASE (KEKAL) =================
-            var SUPABASE_URL = 'https://wihhqdofojauoujjrscp.supabase.co';
-            var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndpaGhxZG9mb2phdW91ampyc2NwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ2Njc2NjMsImV4cCI6MjExMDI0MzY2M30.6HwO-5MOsEALyArLdW50n50lIk0FcNRAXYT33i5gnzY';
-            var supabaseClient = null;
-
-            // ================= [BARU] KONFIGURASI CLOUDFLARE R2 =================
-            // GANTIKAN DENGAN BUTIRAN R2 ANDA.
-            // URL awam bucket anda (jika anda sudah sambungkan domain, jika tidak biarkan kosong)
-            var R2_PUBLIC_URL = 'https://pub-1c48bfed6c8f478eb580efcc736a7cf1.r2.dev'; 
-            // ID akaun Cloudflare anda, boleh didapati di papan pemuka R2.
-            var R2_ACCOUNT_ID = '74455a7697a67e1918cb113576740eea';
-            // Nama bucket yang anda cipta di R2.
-            var R2_BUCKET_NAME = 'my-ng-tracker-reports'; 
-            // Kunci akses yang anda jana di bawah "R2 API Tokens".
-            var R2_ACCESS_KEY_ID = '1c316fa926f2c55f9045723053f1ff5e'; 
-            // Kunci rahsia untuk token R2 anda.
-            var R2_SECRET_ACCESS_KEY = 'b693f06bc513d1eb5b7586d32b3883f6182c775f6c35af5fd8f7efa5457b2a80'; 
-
-            // Pembolehubah aplikasi lain (KEKAL)
-            var ACTION_MARKER_MODE = '\__ACTION_TAKEN_\_';
-            var REPORT_BUCKET_DEPRECATED = 'action-reports'; // Tidak digunakan lagi
-            // ... (Semua pembolehubah lain dari kod asal anda dikekalkan) ...
-            var projectsData = [];
-            var rawProjectRecords = [];
-            var projectActionLogs = [];
-            // ... dan seterusnya
-
-            // Inisialisasi Supabase (KEKAL)
-            if (window.supabase && typeof window.supabase.createClient === 'function') {
-                supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-            } else {
-                console.error('Supabase JS library failed to load.');
-                return;
-            }
-
-            // Inisialisasi S3 Client untuk R2
-            var s3 = null;
-            if (R2_ACCOUNT_ID && R2_ACCESS_KEY_ID && R2_SECRET_ACCESS_KEY && typeof AWS !== 'undefined') {
-                AWS.config.update({
-                    accessKeyId: R2_ACCESS_KEY_ID,
-                    secretAccessKey: R2_SECRET_ACCESS_KEY,
-                    region: 'auto', // Penting untuk R2
-                });
-                s3 = new AWS.S3({
-                    endpoint: `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
-                    signatureVersion: 'v4'
-                });
-            } else {
-                console.warn('Konfigurasi R2 tidak lengkap. Muat naik ke R2 akan dilangkau.');
-            }
-
-            // [UBAH] Fungsi memuat naik fail laporan ke Cloudflare R2 dengan fallback ke Base64
-            async function uploadActionReportFile(file) {
-                if (!file) return null;
-                
-                // Cipta nama fail yang unik untuk mengelakkan pertembungan
-                var cleanName = Date.now() + '\_' + file.name.replace(/[^a-zA-Z0-9.\_-]/g, '\_');
-
-                // CUBAAN 1: Muat Naik ke Cloudflare R2
-                if (s3) {
-                    try {
-                        var params = {
-                            Bucket: R2_BUCKET_NAME,
-                            Key: cleanName,
-                            Body: file,
-                            ContentType: file.type,
-                            ACL: 'public-read' // [PENTING] Jadikan fail boleh diakses secara awam
-                        };
-                        
-                        await s3.putObject(params).promise();
-                        
-                        // Pastikan R2_PUBLIC_URL diakhiri dengan /
-                        var publicUrlBase = R2_PUBLIC_URL.endsWith('/') ? R2_PUBLIC_URL : R2_PUBLIC_URL + '/';
-                        
-                        return {
-                            url: publicUrlBase + cleanName,
-                            name: file.name,
-                            type: file.type || ''
-                        };
-
-                    } catch (r2Error) {
-                        console.error('Muat naik ke R2 gagal:', r2Error);
-                        window.showAlert('R2 upload failed: ' + r2Error.message, 'error');
-                        // Jika R2 gagal, teruskan ke fallback di bawah
-                    }
-                }
-
-                // CUBAAN 2 (FALLBACK): Jika R2 gagal atau tidak dikonfigurasi, guna Base64 untuk fail kecil
-                if (file.size <= 3 * 1024 * 1024) {
-                    console.log('Menggunakan fallback Base64 kerana R2 gagal atau tidak dikonfigurasi.');
-                    return new Promise(function(resolve, reject) {
-                        var reader = new FileReader();
-                        reader.onload = function() {
-                            resolve({
-                                url: reader.result,
-                                name: file.name,
-                                type: file.type || ''
-                            });
-                        };
-                        reader.onerror = reject;
-                        reader.readAsDataURL(file);
-                    });
-                } else {
-                    // Jika R2 gagal DAN fail terlalu besar untuk fallback
-                    throw new Error('Gagal muat naik ke R2 dan fail melebihi 3MB untuk fallback. Sila periksa konfigurasi R2 anda.');
-                }
-            }
-
-
-            // ... (Salin semua kod JavaScript lain dari SCRIPT 2 asal anda di sini) ...
-            // TIADA PERUBAHAN DIPERLUKAN PADA FUNGSI-FUNGSI LAIN SEPERTI:
-            // window.openActionReportViewer, window.closeReportViewer, calcTimeRateMetrics,
-            // semua fungsi render carta (renderWeeklyStackChart, dll.),
-            // dan semua event listener.
-            
-            // ... (KOD ASAL ANDA) ...
-
-            // Pastikan kod terakhir yang memulakan aplikasi dipanggil
-            window.refreshSupabaseProjects(false);
-
-        })();
-    </script>
-</body>
-</html>
+        <!-- ================= SECTION 2: DASHBOARD ================= -->
+        <div id="sectionDashboard" class="hidden space-y-5">
+            <div class="bg-white border border-zinc-200 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-sm">
+                <div class="flex flex-wrap items-center gap-2">
+                    <select id="dashboardProjectSelect" class="border border-zinc-300 rounded-lg px-3 py-2 bg-white font-semibold text-sm focus:ring-2 focus:ring-zinc-900 outline-none">
+                        <option value="">-- Select Project --</option>
+                    </select>
+                    <select id="dashboardDateFilter" class="border border-zinc-300 rounded-lg px-3 py-2 bg-zinc-50 text-xs font-medium outline-none">
+                        <option value="all">All Dates</option>
+                        <option value="today">Today</option>
+                        <option value="7days">Last 7 Days</option>
+                        <option value="30days">Last 30 Days</option>
+                    </select>
+                    <select id="dashboardModeFilter" class="border border-zinc-300 rounded-lg px-3 py-2 bg-zinc-50 text-xs font-medium outline-none">
+                        <option value="all">All NG Modes</option>
+                    </select>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="window.openNewActionModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 shadow-sm">
+                        <span>+ Add Action Taken</span>
+                    </button>
+                    <button type="button" id="btnRefreshDashboard" class="border border-zinc-300 hover:bg-zinc-100 text-zinc-700 px-3 py-2 rounded-lg text-xs font-semibold transition">
+                        Refresh
+                    </button>
+                    <button type="button" id="btnExportCsv" class="bg-zinc-900 hover:bg-zinc-800 text-white px-3.5 py-2 rounded-lg text-xs font-semibold transition">
+                        Export CSV
+                    </button>
+                </div>
+            </div>
+            <div id="actionModalBox" class="hidden bg-emerald-50/70 border border-emerald-200 rounded-xl p-5 shadow-sm">
+                <div class="flex items-center justify-between pb-3 mb-4 border-b border-emerald-200">
+                    <div class="flex items-center gap-2">
+                        <span id="actionEditBadge" class="hidden px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded bg-amber-200 text-amber-900">Edit Mode</span>
+                        <div>
+                            <h3 id="actionModalTitle" class="text-sm font-bold text-emerald-950">Log Engineering Action Taken</h3>
+                            <p id="actionModalSubtitle" class="text-xs text-emerald-700">Pin an action to the timeline, log trial metrics, and attach a PNG / PowerPoint report.</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="window.cancelEditAction(true)" class="text-xs font-semibold text-emerald-800 hover:text-emerald-950 px-2.5 py-1 rounded bg-white border border-emerald-200">
+                        Close
+                    </button>
+                </div>
+                <form id="actionTakenForm" class="grid grid-cols-1 sm:grid-cols-6 gap-3">
+                    <div class="sm:col-span-3">
+                        <label class="block text-xs font-semibold text-emerald-900 mb-1">Short Action Title <span class="text-red-500">*</span></label>
+                        <input type="text" id="actionTitle" required maxlength="35" placeholder="e.g. Mechanical Alignment / Camera Optimization" class="w-full border border-emerald-300 rounded-lg p-2 text-xs bg-white outline-none focus:ring-2 focus:ring-emerald-600">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-emerald-900 mb-1">Date <span class="text-red-500">*</span></label>
+                        <input type="date" id="actionDate" required class="w-full border border-emerald-300 rounded-lg p-2 text-xs bg-white outline-none">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-semibold text-emerald-900 mb-1">Time & Status <span class="text-red-500">*</span></label>
+                        <div class="flex gap-1.5">
+                            <input type="time" id="actionTime" required class="w-1/2 border border-emerald-300 rounded-lg p-2 text-xs bg-white outline-none">
+                            <select id="actionStatus" class="w-1/2 border border-emerald-300 rounded-lg p-2 text-xs bg-white font-semibold outline-none">
+                                <option value="Completed">Completed</option>
+                                <option value="Monitoring">Monitoring</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="sm:col-span-4">
+                        <label class="block text-xs font-semibold text-emerald-900 mb-1">Action Description (Details) <span class="text-red-500">*</span></label>
+                        <input type="text" id="actionDesc" required placeholder="e.g. Adjusted clamp & guide pin to reduce variation." class="w-full border border-emerald-300 rounded-lg p-2 text-xs bg-white outline-none focus:ring-2 focus:ring-emerald-600">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-emerald-900 mb-1">Run Hours (Opt)</label>
+                        <input type="number" step="any" min="0" id="actionRunHours" placeholder="e.g. 2.0" class="w-full border border-emerald-300 rounded-lg p-2 text-xs bg-white outline-none focus:ring-2 focus:ring-emerald-600">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-emerald-900 mb-1">Total Output (Opt)</label>
+                        <input type="number" step="1" min="0" id="actionTotalOutput" placeholder="e.g. 800" class="w-full border border-emerald-300 rounded-lg p-2 text-xs bg-white outline-none focus:ring-2 focus:ring-emerald-600">
+                    </div>
+                    <div class="sm:col-span-4">
+                        <label class="block text-xs font-semibold text-emerald-900 mb-1">
+                            Attach Engineering Report (PNG, JPG, PDF, PPT / PPTX)
+                        </label>
+                        <div class="flex items-center gap-2">
+                            <input type="file" id="actionReportFile" accept=".png,.jpg,.jpeg,.pdf,.ppt,.pptx,image/png,image/jpeg,application/pdf,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+                                class="w-full border border-emerald-300 rounded-lg p-1.5 text-xs bg-white file:mr-3 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-emerald-100 file:text-emerald-800 hover:file:bg-emerald-200 cursor-pointer">
+                            <span id="existingReportLabel" class="hidden text-[11px] font-semibold text-blue-700 bg-blue-50 px-2.5 py-1.5 rounded-lg border border-blue-200 whitespace-nowrap"></span>
+                        </div>
+                    </div>
+                    <div class="sm:col-span-2 flex items-end gap-1.5">
+                        <button type="submit" id="actionSubmitBtn" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 px-3 rounded-lg text-xs shadow-sm transition">
+                            Pin Action
+                        </button>
+                        <button type="button" id="actionCancelEditBtn" onclick="window.cancelEditAction(true)" class="hidden bg-zinc-200 hover:bg-zinc-300 text-zinc-800 font-semibold py-2 px-3 rounded-lg text-xs transition">
+                            Cancel
+                        </button>
+                    </div>
+                </form>
+            </div>
+            <div class="bg-zinc-900 text-white rounded-xl p-5 shadow-sm">
+                <div class="flex items-center gap-2 mb-2">
+                    <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-blue-500/20 text-blue-300 border border-blue-400/30 rounded">Time & Output Normalized</span>
+                    <h2 class="text-sm font-bold">Key Findings, Trial Rate & Action Impact</h2>
+                </div>
+                <ul id="insightList" class="space-y-1.5 text-xs sm:text-sm text-zinc-200 list-disc list-inside">
+                    <li>Select a project with data to see automatic rate & defect percentage insights.</li>
+                </ul>
+            </div>
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div class="bg-white p-4 rounded-xl border border-zinc-200 shadow-sm">
+                    <p class="text-[11px] text-zinc-400 uppercase font-bold tracking-wider">Total NG & Hourly Rate</p>
+                    <div class="flex items-baseline gap-2 mt-1">
+                        <p id="statTotalNg" class="text-2xl font-bold text-zinc-900">0</p>
+                        <span id="statNgPerHour" class="text-xs font-bold px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200">0.00 NG/hr</span>
+                    </div>
+                    <p id="statDateSpan" class="text-[11px] text-zinc-500 mt-1 truncate">-</p>
+                </div>
+                <div class="bg-white p-4 rounded-xl border border-zinc-200 shadow-sm">
+                    <p class="text-[11px] text-zinc-400 uppercase font-bold tracking-wider">Exact Defect Rate (%)</p>
+                    <p id="statDefectPct" class="text-2xl font-bold text-emerald-600 mt-1">-</p>
+                    <p id="statTotalOutputDesc" class="text-[11px] text-zinc-500 mt-0.5 truncate">Log Total Output for exact %</p>
+                </div>
+                <div class="bg-white p-4 rounded-xl border border-zinc-200 shadow-sm">
+                    <p class="text-[11px] text-zinc-400 uppercase font-bold tracking-wider">Time Between NGs (MTBF)</p>
+                    <p id="statMtbf" class="text-lg font-bold text-blue-600 mt-1 truncate">-</p>
+                    <p id="statMtbfDesc" class="text-[11px] text-zinc-500 mt-0.5">Higher = More stable process</p>
+                </div>
+                <div class="bg-white p-4 rounded-xl border border-zinc-200 shadow-sm">
+                    <p class="text-[11px] text-zinc-400 uppercase font-bold tracking-wider">Top NG Mode</p>
+                    <p id="statTopMode" class="text-lg font-bold text-red-600 mt-1 truncate">-</p>
+                    <p id="statTopModePct" class="text-[11px] text-zinc-500 mt-0.5">0% of total NGs</p>
+                </div>
+            </div>
+            <div class="bg-white p-5 rounded-xl border border-zinc-200 shadow-sm relative">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 pb-3 border-b border-zinc-100">
+                    <div>
+                        <h3 class="text-sm font-bold text-zinc-900">1. NG Qty (Bars) vs. NG/Hr & Defect Rate % (Lines)</h3>
+                        <p class="text-xs text-zinc-500">Normalizes short trial runs using logged <b>Run Hours</b> & <b>Total Output</b> alongside Action markers.</p>
+                    </div>
+                    <div class="flex items-center gap-2 text-xs">
+                        <select id="ngGroupSelect" class="border border-zinc-300 rounded-lg px-2.5 py-1.5 bg-zinc-50 font-semibold text-zinc-800 outline-none">
+                            <option value="weekly">Weekly View (CW + Month)</option>
+                            <option value="daily">Daily View (Date + CW)</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="floatingActionCard" class="hidden mb-4 p-4 rounded-xl bg-white border-2 border-emerald-500 shadow-md max-w-md">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span id="cardActionNum" class="w-6 h-6 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center shrink-0">1</span>
+                            <h4 id="cardActionTitle" class="font-bold text-zinc-900 text-sm">Mechanical Alignment</h4>
+                        </div>
+                        <button type="button" onclick="document.getElementById('floatingActionCard').classList.add('hidden')" class="text-zinc-400 hover:text-zinc-700 text-xs font-bold">✕</button>
+                    </div>
+                    <div class="mt-2 space-y-1 text-xs text-zinc-600">
+                        <p id="cardActionDate" class="font-medium">📅 CW41 • 26 Oct 2026</p>
+                        <p id="cardActionTime" class="font-medium">🕒 10:30 AM</p>
+                        <p id="cardActionDesc" class="text-zinc-700 pt-1 pb-1">Adjusted clamp & guide pin to reduce variation.</p>
+                        <div id="cardActionImpact" class="text-[11px] font-semibold text-blue-800 bg-blue-50 p-2 rounded-lg border border-blue-200 space-y-0.5"></div>
+                    </div>
+                    <div class="mt-2.5 flex items-center justify-between gap-2">
+                        <span id="cardActionStatus" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
+                            ✔ Completed
+                        </span>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" id="cardActionReportBtn" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-purple-50 text-purple-700 border border-purple-200 hover:bg-purple-100 transition">
+                                📂 View Report
+                            </button>
+                            <button type="button" id="cardActionEditBtn" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition">
+                                Edit Action
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="h-80">
+                    <canvas id="weeklyStackChart"></canvas>
+                </div>
+            </div>
+            <div class="bg-white rounded-xl border border-zinc-200 shadow-sm overflow-hidden">
+                <div class="p-4 border-b border-zinc-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-zinc-50/60">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center text-xs font-bold">✔</div>
+                        <div>
+                            <h3 class="text-base font-bold text-zinc-900">Action History & Before/After Impact</h3>
+                            <p class="text-[11px] text-zinc-500"><b>Double-click</b> any row to view attached PNG / PowerPoint report. Single-click for quick summary.</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span id="actionCountBadge" class="px-3 py-1 rounded-ful
