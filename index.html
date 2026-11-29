@@ -129,8 +129,8 @@
 
         <!-- ================= SECTION 2: DASHBOARD ================= -->
         <div id="sectionDashboard" class="hidden space-y-5">
-            <!-- Top Filter Bar -->
-            <div class="bg-white border border-zinc-200 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-sm">
+            <!-- Top Filter Bar with From Date [Calendar] to Date [Calendar] -->
+            <div class="bg-white border border-zinc-200 rounded-xl p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3 shadow-sm">
                 <div class="flex flex-wrap items-center gap-2">
                     <select id="dashboardProjectSelect" class="border border-zinc-300 rounded-lg px-3 py-2 bg-white font-semibold text-sm focus:ring-2 focus:ring-zinc-900 outline-none">
                         <option value="">-- Select Project --</option>
@@ -140,12 +140,20 @@
                         <option value="today">Today</option>
                         <option value="7days">Last 7 Days</option>
                         <option value="30days">Last 30 Days</option>
+                        <option value="custom">Custom Range</option>
                     </select>
+                    <div class="flex flex-wrap items-center gap-1.5 bg-zinc-50 border border-zinc-300 rounded-lg px-2.5 py-1.5">
+                        <label for="dashboardFromDate" class="text-[11px] font-semibold text-zinc-500">From</label>
+                        <input type="date" id="dashboardFromDate" title="From Date" class="bg-transparent text-xs font-medium text-zinc-800 outline-none cursor-pointer">
+                        <label for="dashboardToDate" class="text-[11px] font-semibold text-zinc-400">to</label>
+                        <input type="date" id="dashboardToDate" title="To Date" class="bg-transparent text-xs font-medium text-zinc-800 outline-none cursor-pointer">
+                        <button type="button" id="btnClearDateRange" title="Clear Date Range" class="hidden text-xs font-bold text-zinc-400 hover:text-red-600 pl-1">✕</button>
+                    </div>
                     <select id="dashboardModeFilter" class="border border-zinc-300 rounded-lg px-3 py-2 bg-zinc-50 text-xs font-medium outline-none">
                         <option value="all">All NG Modes</option>
                     </select>
                 </div>
-                <div class="flex items-center gap-2">
+                <div class="flex items-center gap-2 shrink-0">
                     <button type="button" onclick="app.openNewAction()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-lg text-xs font-semibold transition shadow-sm">+ Add Action Taken</button>
                     <button type="button" id="btnRefreshDashboard" class="border border-zinc-300 hover:bg-zinc-100 text-zinc-700 px-3 py-2 rounded-lg text-xs font-semibold transition">Refresh</button>
                     <button type="button" id="btnExportCsv" class="bg-zinc-900 hover:bg-zinc-800 text-white px-3.5 py-2 rounded-lg text-xs font-semibold transition">Export CSV</button>
@@ -632,7 +640,7 @@
         const sb = window.supabase?.createClient(CFG.SB_URL, CFG.SB_KEY);
 
         const state = {
-            projects: [], rawRecs: [], actions: [], filtered: [],
+            projects: [], rawRecs: [], actions: [], filtered: [], filteredActions: [],
             curProj: null, modeCounts: {}, excelRows: [], excelNewModes: [],
             editProjId: null, editActId: null, editNgId: null, rmReport: false,
             charts: {}, scripts: {}, pluginReady: false
@@ -696,9 +704,11 @@
             box._t = setTimeout(() => box.classList.add('hidden'), 6000);
         };
 
+        const toYMD = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
         const setNow = () => {
             const now = new Date();
-            const d = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+            const d = toYMD(now);
             const t = now.toTimeString().slice(0, 8);
             $('recordedDate').value = d;
             $('recordedTime').value = t;
@@ -856,7 +866,7 @@
         function parseExcelDate(val) {
             const fb = $('recordedDate').value;
             if (val == null || String(val).trim() === '') return fb;
-            if (val instanceof Date && !isNaN(val)) return `${val.getFullYear()}-${String(val.getMonth() + 1).padStart(2, '0')}-${String(val.getDate()).padStart(2, '0')}`;
+            if (val instanceof Date && !isNaN(val)) return toYMD(val);
             if (typeof val === 'number' && val > 20000 && val < 80000) {
                 const d = new Date(Math.floor(val - 25569) * 86400000);
                 return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
@@ -871,7 +881,7 @@
                 return `${yp}-${String(mp).padStart(2, '0')}-${String(dp).padStart(2, '0')}`;
             }
             const p = new Date(s);
-            return !isNaN(p) ? `${p.getFullYear()}-${String(p.getMonth() + 1).padStart(2, '0')}-${String(p.getDate()).padStart(2, '0')}` : fb;
+            return !isNaN(p) ? toYMD(p) : fb;
         }
 
         function parseExcelTime(val, dVal) {
@@ -1123,7 +1133,7 @@
             if (!state.curProj) return;
             const grp = $('ngGroupSelect').value, infoMap = {}, recsMap = {}, actsMap = {};
             state.filtered.forEach(r => { const ti = getWeekInfo(r.recorded_date), k = grp === 'weekly' ? ti.weekSortKey : r.recorded_date; infoMap[k] = ti; (recsMap[k] ??= []).push(r); });
-            state.actions.forEach(a => { const ti = getWeekInfo(a.date), k = grp === 'weekly' ? ti.weekSortKey : a.date; infoMap[k] = ti; recsMap[k] ??= []; (actsMap[k] ??= []).push(a); });
+            state.filteredActions.forEach(a => { const ti = getWeekInfo(a.date), k = grp === 'weekly' ? ti.weekSortKey : a.date; infoMap[k] = ti; recsMap[k] ??= []; (actsMap[k] ??= []).push(a); });
 
             const keys = Object.keys(infoMap).sort();
             const labels = keys.map(k => grp === 'weekly' ? [infoMap[k].cw, infoMap[k].weekMonthShort] : [infoMap[k].dayMonth, infoMap[k].cw]);
@@ -1138,7 +1148,7 @@
                 data: keys.map(k => (recsMap[k] || []).filter(r => r.ng_mode === m).length)
             }));
 
-            const markers = state.actions.map(a => ({ num: a.num, title: a.title, status: a.status, xIndex: keys.indexOf(grp === 'weekly' ? a.weekSortKey : a.date) })).filter(m => m.xIndex !== -1);
+            const markers = state.filteredActions.map(a => ({ num: a.num, title: a.title, status: a.status, xIndex: keys.indexOf(grp === 'weekly' ? a.weekSortKey : a.date) })).filter(m => m.xIndex !== -1);
             makeChart('stack', 'weeklyStackChart', {
                 type: 'bar', data: { labels, datasets },
                 options: {
@@ -1176,7 +1186,7 @@
                 state.filtered.forEach(r => { const ti = getWeekInfo(r.recorded_date), k = grp === 'weekly' ? ti.weekSortKey : r.recorded_date; (bRecs[k] ??= []).push(r); meta[k] = ti; });
                 bKeys.push(...Object.keys(bRecs).sort());
                 bKeys.forEach((k, idx) => {
-                    const info = meta[k], recs = bRecs[k], om = calcOutputMetrics(recs, state.actions.filter(a => (grp === 'weekly' ? a.weekSortKey : a.date) === k));
+                    const info = meta[k], recs = bRecs[k], om = calcOutputMetrics(recs, state.filteredActions.filter(a => (grp === 'weekly' ? a.weekSortKey : a.date) === k));
                     pctSeries.push(om.defectRatePct !== null ? +om.defectRatePct.toFixed(2) : null);
                     if (grp === 'weekly') { xLabels.push(`${info.cw} • ${info.weekMonthShort}`); tTitles.push(`${info.cw} (${info.weekMonthShort}) • Weekly Average`); }
                     else { xLabels.push(info.dayMonth); tTitles.push(`${info.cw} • ${fmtDate(k)} • Daily Average`); boundaries.push({ index: idx, label: `${info.dayMonth} • ${info.cw}` }); }
@@ -1211,7 +1221,7 @@
 
             if (showRate) datasets.push({ label: 'NG Rate by Output (%) [Right Axis]', data: pctSeries, borderColor: '#059669', backgroundColor: 'rgba(5,150,105,0.08)', borderDash: [3, 3], borderWidth: 2, pointRadius: 3.5, spanGaps: true, tension: 0.3, fill: true, yAxisID: 'yRate' });
 
-            const markers = bKeys.length ? state.actions.map(a => {
+            const markers = bKeys.length ? state.filteredActions.map(a => {
                 const tk = grp === 'raw' ? `${a.date} ${a.time}` : grp === 'weekly' ? a.weekSortKey : a.date;
                 let idx = bKeys.findIndex(k => k >= tk);
                 return { num: a.num, title: a.title, status: a.status, xIndex: idx === -1 ? bKeys.length - 1 : idx };
@@ -1265,11 +1275,11 @@
             const numP = params.filter(p => p.type === 'number'), focus = $('trendParamSelect').value;
             const priP = focus && focus !== '__ALL__' ? focus : numP[0]?.label;
 
-            state.actions.forEach(a => {
+            state.filteredActions.forEach(a => {
                 const stamp = `${a.date} ${a.time}`;
                 const bRec = recs.filter(r => `${r.recorded_date} ${r.recorded_time}` < stamp), aRec = recs.filter(r => `${r.recorded_date} ${r.recorded_time}` >= stamp);
-                const bO = calcOutputMetrics(bRec, state.actions.filter(x => `${x.date} ${x.time}` < stamp));
-                const aO = calcOutputMetrics(aRec, state.actions.filter(x => `${x.date} ${x.time}` >= stamp));
+                const bO = calcOutputMetrics(bRec, state.filteredActions.filter(x => `${x.date} ${x.time}` < stamp));
+                const aO = calcOutputMetrics(aRec, state.filteredActions.filter(x => `${x.date} ${x.time}` >= stamp));
 
                 let badge = '';
                 if (bO.defectRatePct > 0 && aO.defectRatePct !== null) {
@@ -1286,12 +1296,13 @@
         }
 
         function renderActionsList() {
-            $('actionCountBadge').textContent = `${state.actions.length} ${state.actions.length === 1 ? 'Action Taken' : 'Actions Taken'}`;
+            const acts = state.filteredActions;
+            $('actionCountBadge').textContent = `${acts.length} ${acts.length === 1 ? 'Action Taken' : 'Actions Taken'}`;
             const box = $('actionHistoryContainer');
-            if (!state.actions.length) { box.innerHTML = '<div class="p-6 text-center text-xs text-zinc-400">No actions recorded yet. Click "+ Add Action Taken" above when you adjust machine settings.</div>'; return; }
+            if (!acts.length) { box.innerHTML = '<div class="p-6 text-center text-xs text-zinc-400">No actions recorded in this date range. Click "+ Add Action Taken" above when you adjust machine settings.</div>'; return; }
 
             box.innerHTML = '';
-            state.actions.forEach(a => {
+            acts.forEach(a => {
                 const ok = a.status === 'Completed', outTag = a.totalOutput ? `${a.totalOutput} pcs out` : '';
                 const row = document.createElement('div');
                 row.className = 'p-4 hover:bg-zinc-50 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer select-none';
@@ -1368,13 +1379,14 @@
         }
 
         function updateDashboard() {
-            const params = getParams(state.curProj), recs = state.filtered;
+            const params = getParams(state.curProj), recs = state.filtered, acts = state.filteredActions;
             computeImpacts(params, recs);
             renderActionsList();
             $('statTotalNg').textContent = recs.length;
 
             if (!recs.length) {
-                $('statDateSpan').textContent = 'No records in this range';
+                const fromD = $('dashboardFromDate').value, toD = $('dashboardToDate').value;
+                $('statDateSpan').textContent = (fromD || toD) ? `${fromD ? fmtDate(fromD) : 'Start'} → ${toD ? fmtDate(toD) : 'Latest'}` : 'No records in this range';
                 $('statDefectPct').textContent = '-'; $('statTotalOutputDesc').textContent = 'Log Total Output for exact %';
                 $('statTopMode').textContent = '-'; $('statTopModePct').textContent = '-';
                 $('insightList').innerHTML = '<li>No NG records found for this filter.</li>';
@@ -1383,7 +1395,7 @@
                 return;
             }
 
-            const om = calcOutputMetrics(recs, state.actions);
+            const om = calcOutputMetrics(recs, acts);
             $('statDefectPct').textContent = om.defectRatePct !== null ? `${om.defectRatePct.toFixed(2)}%` : 'N/A';
             $('statTotalOutputDesc').textContent = om.defectRatePct !== null ? `${recs.length} NGs / ${om.totalOutput} Total Output` : 'Add Total Output when logging';
             $('statDateSpan').textContent = `${getWeekInfo(recs[0].recorded_date).dayAxisLabel} → ${getWeekInfo(recs.at(-1).recorded_date).dayAxisLabel}`;
@@ -1399,8 +1411,8 @@
             const dates = Object.keys(byD).sort();
             if (dates.length >= 2) {
                 const [d2, d1] = [dates.at(-1), dates.at(-2)];
-                const m2 = calcOutputMetrics(byD[d2], state.actions.filter(a => a.date === d2));
-                const m1 = calcOutputMetrics(byD[d1], state.actions.filter(a => a.date === d1));
+                const m2 = calcOutputMetrics(byD[d2], acts.filter(a => a.date === d2));
+                const m1 = calcOutputMetrics(byD[d1], acts.filter(a => a.date === d1));
                 if (m2.defectRatePct !== null && m1.defectRatePct !== null) {
                     if (byD[d2].length < byD[d1].length && m2.defectRatePct > m1.defectRatePct) {
                         insights.push(`<b>Low Output Warning (${fmtDate(d2)}):</b> Raw NG Qty dropped from <b>${byD[d1].length}</b> to <b>${byD[d2].length}</b>, but due to lower output (${m2.totalOutput} units), NG Rate rose from <b>${m1.defectRatePct.toFixed(2)}%</b> to <b>${m2.defectRatePct.toFixed(2)}%</b>.`);
@@ -1409,19 +1421,49 @@
                     }
                 }
             }
-            if (state.actions.length) { const la = state.actions.at(-1); insights.push(`<b>Latest Action Impact (#${la.num} ${la.title}):</b> ${la.impactSummary || ''}`); }
+            if (acts.length) { const la = acts.at(-1); insights.push(`<b>Latest Action Impact (#${la.num} ${la.title}):</b> ${la.impactSummary || ''}`); }
             $('insightList').innerHTML = insights.map(i => `<li>${i}</li>`).join('');
 
             renderStackChart(); renderTrendChart(); renderScatterAndPareto(); renderTables(params, recs, mc);
         }
 
+        function syncPresetToCalendar() {
+            const df = $('dashboardDateFilter').value;
+            const now = new Date();
+            const today = toYMD(now);
+            if (df === 'all') {
+                $('dashboardFromDate').value = '';
+                $('dashboardToDate').value = '';
+            } else if (df === 'today') {
+                $('dashboardFromDate').value = today;
+                $('dashboardToDate').value = today;
+            } else if (df === '7days' || df === '30days') {
+                const start = new Date(now);
+                start.setDate(start.getDate() - (df === '7days' ? 6 : 29));
+                $('dashboardFromDate').value = toYMD(start);
+                $('dashboardToDate').value = today;
+            }
+            $('dashboardToDate').min = $('dashboardFromDate').value || '';
+            $('dashboardFromDate').max = $('dashboardToDate').value || '';
+            applyFilters();
+        }
+
         function applyFilters() {
             if (!state.curProj) return;
-            const df = $('dashboardDateFilter').value, mf = $('dashboardModeFilter').value, now = new Date(), today = $('recordedDate').value;
+            const mf = $('dashboardModeFilter').value;
+            const fromD = $('dashboardFromDate').value;
+            const toD = $('dashboardToDate').value;
+            $('btnClearDateRange').classList.toggle('hidden', !fromD && !toD);
+
             state.filtered = state.rawRecs.filter(r => {
                 if (mf !== 'all' && r.ng_mode !== mf) return false;
-                if (df === 'today') return r.recorded_date === today;
-                if (df === '7days' || df === '30days') return (now - new Date(r.recorded_date)) / 86400000 <= (df === '7days' ? 7 : 30);
+                if (fromD && r.recorded_date < fromD) return false;
+                if (toD && r.recorded_date > toD) return false;
+                return true;
+            });
+            state.filteredActions = state.actions.filter(a => {
+                if (fromD && a.date < fromD) return false;
+                if (toD && a.date > toD) return false;
                 return true;
             });
             updateDashboard();
@@ -1640,7 +1682,25 @@
         $('projectSelect').onchange = function() { renderOpFields(this.value, false); resetExcel(); };
         $('dashboardProjectSelect').onchange = function() { if (this.value) loadDashboard(this.value); };
         $('btnRefreshDashboard').onclick = () => { if ($('dashboardProjectSelect').value) loadDashboard($('dashboardProjectSelect').value); };
-        $('dashboardDateFilter').onchange = applyFilters;
+        $('dashboardDateFilter').onchange = syncPresetToCalendar;
+        $('dashboardFromDate').onchange = function() {
+            $('dashboardToDate').min = this.value || '';
+            $('dashboardDateFilter').value = (this.value || $('dashboardToDate').value) ? 'custom' : 'all';
+            applyFilters();
+        };
+        $('dashboardToDate').onchange = function() {
+            $('dashboardFromDate').max = this.value || '';
+            $('dashboardDateFilter').value = (this.value || $('dashboardFromDate').value) ? 'custom' : 'all';
+            applyFilters();
+        };
+        $('btnClearDateRange').onclick = () => {
+            $('dashboardDateFilter').value = 'all';
+            $('dashboardFromDate').value = '';
+            $('dashboardToDate').value = '';
+            $('dashboardFromDate').max = '';
+            $('dashboardToDate').min = '';
+            applyFilters();
+        };
         $('dashboardModeFilter').onchange = applyFilters;
         $('ngGroupSelect').onchange = renderStackChart;
         $('toggleNgRateOverlay').onchange = renderTrendChart;
@@ -1767,7 +1827,9 @@
                     `"${(r.remarks || '').replace(/"/g, '""')}"`
                 ].join(',');
             });
-            const a = Object.assign(document.createElement('a'), { href: encodeURI('data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n')), download: `${(state.curProj.project_title || 'Project').replace(/\s+/g, '_')}_NG_Report.csv` });
+            const fromD = $('dashboardFromDate').value, toD = $('dashboardToDate').value;
+            const rangeTag = (fromD || toD) ? `_${fromD || 'start'}_to_${toD || 'end'}` : '';
+            const a = Object.assign(document.createElement('a'), { href: encodeURI('data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n')), download: `${(state.curProj.project_title || 'Project').replace(/\s+/g, '_')}${rangeTag}_NG_Report.csv` });
             document.body.appendChild(a); a.click(); a.remove();
         };
 
