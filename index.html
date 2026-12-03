@@ -27,6 +27,9 @@
         .btn-soft-red { background: #fef2f2; color: #b91c1c; border-color: #fecaca; } .btn-soft-red:hover { background: #fee2e2; }
         .modal-bg { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.6); backdrop-filter: blur(2px); display: flex; align-items: center; justify-content: center; padding: 1rem; }
         .modal-bg.hidden { display: none; }
+        .ng-chip { padding: .28rem .65rem; border-radius: 9999px; font-size: .7rem; font-weight: 600; border: 1px solid #e4e4e7; background: #f4f4f5; color: #3f3f46; cursor: pointer; transition: .12s; }
+        .ng-chip:hover { background: #e4e4e7; }
+        .ng-chip.active { background: #18181b; color: #fff; border-color: #18181b; }
     </style>
 </head>
 <body class="antialiased min-h-screen">
@@ -185,16 +188,20 @@
 
             <!-- Chart 1 -->
             <div class="card p-5">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3 pb-2.5 border-b border-zinc-100">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2 pb-2.5 border-b border-zinc-100">
                     <div>
                         <h3 class="text-sm font-bold">1. NG Qty (Bars) vs. NG Rate by Output % (Line)</h3>
-                        <p class="text-xs text-zinc-500">Normalized using logged Total Output Units alongside Action markers.</p>
+                        <p class="text-xs text-zinc-500">Pilih NG mode di bawah untuk paparkan NG yang dipilih sahaja.</p>
                     </div>
                     <select id="ngGroupSelect" class="inp w-auto bg-zinc-50 text-xs font-semibold">
                         <option value="weekly">Weekly View (CW + Month)</option>
                         <option value="daily">Daily View (Date + CW)</option>
                     </select>
                 </div>
+
+                <!-- NG Mode Filter Chips for Chart 1 -->
+                <div id="stackNgChipBar" class="flex flex-wrap items-center gap-1.5 mb-3"></div>
+
                 <div id="floatingActionCard" class="hidden mb-4 p-3.5 rounded-xl bg-white border-2 border-emerald-500 shadow-md max-w-md">
                     <div class="flex items-start justify-between gap-2">
                         <div class="flex items-center gap-2"><span id="cardActionNum" class="w-6 h-6 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center">1</span><h4 id="cardActionTitle" class="font-bold text-sm">Action</h4></div>
@@ -236,7 +243,7 @@
                     <div class="flex flex-col md:flex-row md:items-center justify-between gap-2 mb-3 pb-2.5 border-b border-zinc-100">
                         <div>
                             <h3 class="text-sm font-bold">2. Parameter Setting vs. NG Rate (%) & Action Impact</h3>
-                            <p class="text-xs text-zinc-500">Green dashed line shows NG Rate (%) on right axis.</p>
+                            <p class="text-xs text-zinc-500">Hover titik tertentu untuk lihat nilai parameter tersebut sahaja.</p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2 text-xs">
                             <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold cursor-pointer">
@@ -258,7 +265,7 @@
                 </div>
 
                 <div class="card p-5">
-                    <div class="flex items-center justify-between gap-2 mb-3 pb-2 border-b border-zinc-100">
+                    <div class="flex items-center justify-between gap-2 mb-2 pb-2 border-b border-zinc-100">
                         <h3 class="text-sm font-bold">3. Parameter Relationship (X vs Y)</h3>
                         <div class="flex items-center gap-1 text-xs">
                             <select id="scatterXSelect" class="inp w-auto py-1 text-xs"></select>
@@ -266,7 +273,8 @@
                             <select id="scatterYSelect" class="inp w-auto py-1 text-xs"></select>
                         </div>
                     </div>
-                    <div class="h-60"><canvas id="scatterChart"></canvas></div>
+                    <div id="scatterNgChipBar" class="flex flex-wrap items-center gap-1 mb-2.5"></div>
+                    <div class="h-56"><canvas id="scatterChart"></canvas></div>
                 </div>
 
                 <div class="card p-5">
@@ -512,7 +520,7 @@
 
         const state = {
             projects: [], rawRecs: [], actions: [], filtered: [], filteredActions: [],
-            curProj: null, modeCounts: {}, excelRows: [], excelNewModes: [], excelSlot: '',
+            curProj: null, modeCounts: {}, soloNgMode: 'all', excelRows: [], excelNewModes: [], excelSlot: '',
             editProjId: null, editActId: null, modalNgId: null, rmReport: false,
             selectedIds: new Set(), lastIdx: -1, inlineEdit: false, dirtyMap: {},
             charts: {}, scripts: {}, pluginReady: false
@@ -843,7 +851,7 @@
             }).join('');
         }
 
-        // ================= CHARTS =================
+        // ================= CHARTS (ONLY SELECTED NG MODE DISPLAY & SINGLE-ITEM HOVER) =================
         const badgesPlugin = {
             id: 'actionBadgesPlugin',
             afterDraw(chart, _, opts) {
@@ -876,6 +884,30 @@
             }
         };
 
+        const COMPACT_TOOLTIP = {
+            padding: 8,
+            boxWidth: 8,
+            boxHeight: 8,
+            titleFont: { size: 11, weight: 'bold' },
+            bodyFont: { size: 11 },
+            filter: item => item.parsed.y !== null && item.parsed.y !== 0
+        };
+
+        function renderNgChips() {
+            const modes = Object.keys(state.modeCounts);
+            if (state.soloNgMode !== 'all' && !modes.includes(state.soloNgMode)) state.soloNgMode = 'all';
+            const html = modes.length
+                ? `<button type="button" onclick="app.setSoloNgMode('all')" class="ng-chip ${state.soloNgMode === 'all' ? 'active' : ''}">All NG Modes (${modes.length})</button>`
+                    + modes.map((m, i) => {
+                        const active = state.soloNgMode === m;
+                        const col = CFG.COLORS[i % CFG.COLORS.length];
+                        return `<button type="button" onclick="app.setSoloNgMode('${esc(m).replace(/'/g,"\\'")}')" class="ng-chip ${active ? 'active' : ''}" style="${active ? `background:${col};border-color:${col};color:#fff;` : ''}"><span style="display:inline-block;width:7px;height:7px;border-radius:9999px;background:${active?'#fff':col};margin-right:5px;"></span>${esc(m)} (${state.modeCounts[m]})</button>`;
+                    }).join('')
+                : '';
+            $('stackNgChipBar').innerHTML = html;
+            $('scatterNgChipBar').innerHTML = html;
+        }
+
         const makeChart = (k, id, cfg) => {
             if (typeof Chart === 'undefined') return;
             if (!state.pluginReady) { Chart.register(badgesPlugin); state.pluginReady = true; }
@@ -884,19 +916,62 @@
 
         function renderCharts() {
             if (!state.curProj) return;
-            // 1. Stack Chart
+            renderNgChips();
+
+            // 1. Stack Chart: display ONLY selected NG mode (when soloNgMode !== 'all')
             const grp = $('ngGroupSelect').value, infoMap = {}, recsMap = {}, actsMap = {};
             state.filtered.forEach(r => { const ti = getWeekInfo(r.recorded_date), k = grp==='weekly'?ti.weekSortKey:r.recorded_date; infoMap[k]=ti; (recsMap[k]??=[]).push(r); });
             state.filteredActions.forEach(a => { const ti = getWeekInfo(a.date), k = grp==='weekly'?ti.weekSortKey:a.date; infoMap[k]=ti; recsMap[k]??=[]; (actsMap[k]??=[]).push(a); });
             const keys = Object.keys(infoMap).sort();
-            const stackDs = [{ type: 'line', label: 'NG Rate (%)', data: keys.map(k => { const m = calcOutputMetrics(recsMap[k]||[], actsMap[k]||[]); return m.defectRatePct !== null ? +m.defectRatePct.toFixed(2) : null; }), borderColor: '#059669', borderWidth: 2, pointRadius: 3.5, spanGaps: true, tension: .25, yAxisID: 'yRate', order: 0 }];
-            Object.keys(state.modeCounts).forEach((m, i) => stackDs.push({ type: 'bar', label: m, backgroundColor: CFG.COLORS[i % CFG.COLORS.length], borderRadius: 3, yAxisID: 'y', data: keys.map(k => (recsMap[k]||[]).filter(r => r.ng_mode === m).length) }));
+
+            const visibleModes = Object.keys(state.modeCounts).filter(m => state.soloNgMode === 'all' || state.soloNgMode === m);
+            const stackDs = [
+                {
+                    type: 'line',
+                    label: 'NG Rate (%)',
+                    data: keys.map(k => {
+                        const rList = state.soloNgMode === 'all' ? (recsMap[k] || []) : (recsMap[k] || []).filter(r => r.ng_mode === state.soloNgMode);
+                        const m = calcOutputMetrics(rList, actsMap[k] || []);
+                        return m.defectRatePct !== null ? +m.defectRatePct.toFixed(2) : null;
+                    }),
+                    borderColor: '#059669', backgroundColor: '#059669', borderWidth: 2,
+                    pointRadius: 3.5, pointHoverRadius: 5, pointHitRadius: 6, spanGaps: true, tension: .25, yAxisID: 'yRate', order: 0
+                },
+                ...visibleModes.map(m => {
+                    const colorIdx = Object.keys(state.modeCounts).indexOf(m);
+                    return {
+                        type: 'bar',
+                        label: m,
+                        backgroundColor: CFG.COLORS[colorIdx % CFG.COLORS.length],
+                        borderRadius: 3,
+                        yAxisID: 'y',
+                        data: keys.map(k => (recsMap[k] || []).filter(r => r.ng_mode === m).length)
+                    };
+                })
+            ];
+
             makeChart('stack', 'weeklyStackChart', {
-                type: 'bar', data: { labels: keys.map(k => grp==='weekly' ? [infoMap[k].cw, infoMap[k].weekMonthShort] : [infoMap[k].dayMonth, infoMap[k].cw]), datasets: stackDs },
-                options: { responsive: true, maintainAspectRatio: false, layout: { padding: { top: 38 } }, interaction: { mode: 'index', intersect: false }, scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } }, yRate: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false } } }, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } }, actionBadgesPlugin: { markers: state.filteredActions.map(a => ({ num: a.num, title: a.title, status: a.status, xIndex: keys.indexOf(grp==='weekly'?a.weekSortKey:a.date) })).filter(m => m.xIndex !== -1) } } }
+                type: 'bar',
+                data: { labels: keys.map(k => grp==='weekly' ? [infoMap[k].cw, infoMap[k].weekMonthShort] : [infoMap[k].dayMonth, infoMap[k].cw]), datasets: stackDs },
+                options: {
+                    responsive: true, maintainAspectRatio: false, layout: { padding: { top: 38 } },
+                    interaction: { mode: 'nearest', intersect: true },
+                    scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } }, yRate: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false } } },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            ...COMPACT_TOOLTIP,
+                            callbacks: {
+                                title: items => items[0] ? items[0].label.replace(',', ' • ') : '',
+                                label: ctx => ctx.dataset.label === 'NG Rate (%)' ? ` NG Rate: ${ctx.parsed.y}%` : ` ${ctx.dataset.label}: ${ctx.parsed.y} units`
+                            }
+                        },
+                        actionBadgesPlugin: { markers: state.filteredActions.map(a => ({ num: a.num, title: a.title, status: a.status, xIndex: keys.indexOf(grp==='weekly'?a.weekSortKey:a.date) })).filter(m => m.xIndex !== -1) }
+                    }
+                }
             });
 
-            // 2. Trend Chart
+            // 2. Trend Chart: hover shows ONLY hovered parameter/point
             const numP = getParams(state.curProj).filter(p => p.type === 'number'), selP = $('trendParamSelect').value, tGrp = $('trendGroupSelect').value, showRate = $('toggleNgRateOverlay').checked;
             const bKeys = [], bRecs = {}, xLbl = [], bounds = [], pctS = [], tTitles = [];
             if (tGrp === 'raw') {
@@ -923,36 +998,70 @@
             const tDs = [];
             if (selP === '__ALL__' || !selP) {
                 $('specLimitInputs').classList.add('hidden');
-                numP.forEach((p, i) => tDs.push({ label: p.label, data: getS(p.label), borderColor: CFG.COLORS[i % CFG.COLORS.length], tension: .2, pointRadius: 3, yAxisID: 'y' }));
+                numP.forEach((p, i) => tDs.push({ label: p.label, data: getS(p.label), borderColor: CFG.COLORS[i % CFG.COLORS.length], backgroundColor: CFG.COLORS[i % CFG.COLORS.length], tension: .2, pointRadius: 3.5, pointHoverRadius: 5.5, pointHitRadius: 6, yAxisID: 'y' }));
             } else {
                 $('specLimitInputs').classList.remove('hidden');
                 const st = calcStats(state.filtered.map(r => r.parameter_values?.[selP])), sv = getS(selP);
                 const lsl = $('inputLSL').value !== '' ? +$('inputLSL').value : (st.n > 1 ? st.mean - 2*st.std : null);
                 const usl = $('inputUSL').value !== '' ? +$('inputUSL').value : (st.n > 1 ? st.mean + 2*st.std : null);
-                tDs.push({ label: selP, data: sv, borderColor: '#18181b', pointRadius: 4, borderWidth: 2, tension: .15, yAxisID: 'y' });
-                if (st.n) tDs.push({ label: `Avg (${st.mean.toFixed(2)})`, data: sv.map(() => st.mean), borderColor: '#10b981', borderDash: [4,4], pointRadius: 0, yAxisID: 'y' });
-                if (usl !== null) tDs.push({ label: `Max (${usl.toFixed(2)})`, data: sv.map(() => usl), borderColor: '#ef4444', borderDash: [6,4], pointRadius: 0, yAxisID: 'y' });
-                if (lsl !== null) tDs.push({ label: `Min (${lsl.toFixed(2)})`, data: sv.map(() => lsl), borderColor: '#f97316', borderDash: [6,4], pointRadius: 0, yAxisID: 'y' });
+                tDs.push({ label: selP, data: sv, borderColor: '#18181b', backgroundColor: '#18181b', pointRadius: 4, pointHoverRadius: 6, pointHitRadius: 6, borderWidth: 2, tension: .15, yAxisID: 'y' });
+                if (st.n) tDs.push({ label: `Avg (${st.mean.toFixed(2)})`, data: sv.map(() => st.mean), borderColor: '#10b981', borderDash: [4,4], pointRadius: 0, pointHitRadius: 0, yAxisID: 'y' });
+                if (usl !== null) tDs.push({ label: `Max (${usl.toFixed(2)})`, data: sv.map(() => usl), borderColor: '#ef4444', borderDash: [6,4], pointRadius: 0, pointHitRadius: 0, yAxisID: 'y' });
+                if (lsl !== null) tDs.push({ label: `Min (${lsl.toFixed(2)})`, data: sv.map(() => lsl), borderColor: '#f97316', borderDash: [6,4], pointRadius: 0, pointHitRadius: 0, yAxisID: 'y' });
             }
-            if (showRate) tDs.push({ label: 'NG Rate (%)', data: pctS, borderColor: '#059669', borderDash: [3,3], pointRadius: 3, spanGaps: true, tension: .3, yAxisID: 'yRate' });
+            if (showRate) tDs.push({ label: 'NG Rate (%)', data: pctS, borderColor: '#059669', backgroundColor: '#059669', borderDash: [3,3], pointRadius: 3.5, pointHoverRadius: 5.5, pointHitRadius: 6, spanGaps: true, tension: .3, yAxisID: 'yRate' });
             makeChart('trend', 'trendChart', {
                 type: 'line', data: { labels: xLbl, datasets: tDs },
-                options: { responsive: true, maintainAspectRatio: false, layout: { padding: { top: 36, bottom: 4 } }, interaction: { mode: 'index', intersect: false }, scales: { x: { afterFit(s) { if (bounds.length) s.height += 20; } }, y: { position: 'left' }, ...(showRate ? { yRate: { position: 'right', beginAtZero: true, grid: { drawOnChartArea: false } } } : {}) }, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } }, tooltip: { callbacks: { title: it => tTitles[it[0]?.dataIndex] || '' } }, actionBadgesPlugin: { markers: bKeys.length ? state.filteredActions.map(a => { const tk = tGrp==='raw'?`${a.date} ${a.time}`:tGrp==='weekly'?a.weekSortKey:a.date; const idx = bKeys.findIndex(k => k >= tk); return { num: a.num, title: a.title, status: a.status, xIndex: idx === -1 ? bKeys.length - 1 : idx }; }) : [], dateBoundaries: bounds } } }
+                options: {
+                    responsive: true, maintainAspectRatio: false, layout: { padding: { top: 36, bottom: 4 } },
+                    interaction: { mode: 'nearest', intersect: true },
+                    scales: { x: { afterFit(s) { if (bounds.length) s.height += 20; } }, y: { position: 'left' }, ...(showRate ? { yRate: { position: 'right', beginAtZero: true, grid: { drawOnChartArea: false } } } : {}) },
+                    plugins: {
+                        legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } },
+                        tooltip: { ...COMPACT_TOOLTIP, filter: item => item.parsed.y !== null, callbacks: { title: it => tTitles[it[0]?.dataIndex] || '' } },
+                        actionBadgesPlugin: { markers: bKeys.length ? state.filteredActions.map(a => { const tk = tGrp==='raw'?`${a.date} ${a.time}`:tGrp==='weekly'?a.weekSortKey:a.date; const idx = bKeys.findIndex(k => k >= tk); return { num: a.num, title: a.title, status: a.status, xIndex: idx === -1 ? bKeys.length - 1 : idx }; }) : [], dateBoundaries: bounds }
+                    }
+                }
             });
 
-            // 3. Scatter & 4. Pareto
+            // 3. Scatter: display ONLY selected NG mode (when soloNgMode !== 'all')
             const xl = $('scatterXSelect').value || 'Param 1', yl = $('scatterYSelect').value || 'Param 2';
             makeChart('scatter', 'scatterChart', {
                 type: 'scatter',
-                data: { datasets: Object.keys(state.modeCounts).map((m, i) => ({ label: m, backgroundColor: CFG.COLORS[i % CFG.COLORS.length], pointRadius: 5, data: state.filtered.filter(r => r.ng_mode === m).map(r => ({ x: +(r.parameter_values?.[xl]||0), y: +(r.parameter_values?.[yl]||0) })) })) },
-                options: { responsive: true, maintainAspectRatio: false, scales: { x: { title: { display: true, text: xl } }, y: { title: { display: true, text: yl } } } }
+                data: {
+                    datasets: visibleModes.map(m => {
+                        const colorIdx = Object.keys(state.modeCounts).indexOf(m);
+                        return {
+                            label: m,
+                            backgroundColor: CFG.COLORS[colorIdx % CFG.COLORS.length],
+                            pointRadius: 5, pointHoverRadius: 7, pointHitRadius: 6,
+                            data: state.filtered.filter(r => r.ng_mode === m).map(r => ({ x: +(r.parameter_values?.[xl]||0), y: +(r.parameter_values?.[yl]||0) }))
+                        };
+                    })
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    interaction: { mode: 'nearest', intersect: true },
+                    scales: { x: { title: { display: true, text: xl } }, y: { title: { display: true, text: yl } } },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { ...COMPACT_TOOLTIP, filter: () => true, callbacks: { label: ctx => ` ${ctx.dataset.label}: (${ctx.parsed.x}, ${ctx.parsed.y})` } }
+                    }
+                }
             });
+
+            // 4. Pareto: hover shows ONLY hovered bar or line point
             const modes = Object.keys(state.modeCounts).sort((a,b) => state.modeCounts[b] - state.modeCounts[a]);
             const counts = modes.map(m => state.modeCounts[m]), tot = counts.reduce((a,b) => a+b, 0); let cum = 0;
             makeChart('pareto', 'modeBarChart', {
                 type: 'bar',
-                data: { labels: modes, datasets: [{ type: 'line', label: 'Cumulative %', data: counts.map(c => tot ? +(((cum+=c)/tot)*100).toFixed(1) : 0), borderColor: '#dc2626', borderWidth: 2, yAxisID: 'y1' }, { type: 'bar', label: 'Count', data: counts, backgroundColor: '#18181b', borderRadius: 4, yAxisID: 'y' }] },
-                options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, y1: { beginAtZero: true, max: 100, position: 'right', grid: { drawOnChartArea: false } } } }
+                data: { labels: modes, datasets: [{ type: 'line', label: 'Cumulative %', data: counts.map(c => tot ? +(((cum+=c)/tot)*100).toFixed(1) : 0), borderColor: '#dc2626', backgroundColor: '#dc2626', borderWidth: 2, pointRadius: 3.5, pointHitRadius: 6, yAxisID: 'y1' }, { type: 'bar', label: 'Count', data: counts, backgroundColor: '#18181b', borderRadius: 4, yAxisID: 'y' }] },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    interaction: { mode: 'nearest', intersect: true },
+                    scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, y1: { beginAtZero: true, max: 100, position: 'right', grid: { drawOnChartArea: false } } },
+                    plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } }, tooltip: COMPACT_TOOLTIP }
+                }
             });
         }
 
@@ -971,7 +1080,6 @@
         }
 
         function renderTables(params, recs, modeCounts) {
-            // Matrix
             $('matrixHeaderRow').innerHTML = '<th class="p-3">NG Mode</th><th class="p-3">Count</th>' + params.map(p => `<th class="p-3">${p.type==='text'?'Top ':'Avg '}${esc(p.label)}</th>`).join('');
             const modes = Object.keys(modeCounts).sort((a,b) => modeCounts[b] - modeCounts[a]);
             if (!modes.length) $('matrixTableBody').innerHTML = `<tr><td colspan="${params.length+2}" class="p-4 text-center text-zinc-400">No data.</td></tr>`;
@@ -987,7 +1095,6 @@
                 }).join('');
             }
 
-            // Recent NG Logs
             const inl = state.inlineEdit;
             $('recordsTableHeader').innerHTML = inl
                 ? `<th class="p-2 w-8"><input type="checkbox" id="chkSelectAllLogs" class="rounded cursor-pointer"></th><th class="p-2">Date</th><th class="p-2">Time</th><th class="p-2">Operator</th><th class="p-2">NG Mode</th>${params.map(p=>`<th class="p-2">${esc(p.label)}</th>`).join('')}<th class="p-2">Output</th><th class="p-2">Remarks</th><th class="p-2"></th>`
@@ -1048,7 +1155,6 @@
             const params = getParams(state.curProj), recs = state.filtered, acts = state.filteredActions;
             const numP = params.filter(p => p.type === 'number'), priP = ($('trendParamSelect').value !== '__ALL__' && $('trendParamSelect').value) || numP[0]?.label;
 
-            // Compute Action Impacts
             acts.forEach(a => {
                 const stamp = `${a.date} ${a.time}`, bR = recs.filter(r => `${r.recorded_date} ${r.recorded_time}` < stamp), aR = recs.filter(r => `${r.recorded_date} ${r.recorded_time}` >= stamp);
                 const bO = calcOutputMetrics(bR, acts.filter(x => `${x.date} ${x.time}` < stamp)), aO = calcOutputMetrics(aR, acts.filter(x => `${x.date} ${x.time}` >= stamp));
@@ -1059,7 +1165,6 @@
                 a.impactSummary = `NG Rate: ${bTxt} → ${aTxt}`;
             });
 
-            // Render Actions
             $('actionCountBadge').textContent = `${acts.length} Actions`;
             $('actionHistoryContainer').innerHTML = acts.length ? acts.map(a => {
                 const ok = a.status === 'Completed';
@@ -1078,7 +1183,6 @@
                 </div>`;
             }).join('') : '<div class="p-5 text-center text-xs text-zinc-400">No actions recorded in this range.</div>';
 
-            // KPIs & Insights
             $('statTotalNg').textContent = recs.length;
             if (!recs.length) {
                 $('statDateSpan').textContent = 'No records in range'; $('statDefectPct').textContent = '-'; $('statTopMode').textContent = '-'; $('statTopModePct').textContent = '-';
@@ -1118,7 +1222,7 @@
             if (!sb) return;
             state.curProj = state.projects.find(p => String(p.id) === String(pid));
             if (!state.curProj) return;
-            state.selectedIds.clear(); state.dirtyMap = {}; state.lastIdx = -1;
+            state.selectedIds.clear(); state.dirtyMap = {}; state.lastIdx = -1; state.soloNgMode = 'all';
             await ensureChartJS();
 
             $('dashboardModeFilter').innerHTML = '<option value="all">All NG Modes</option>' + (state.curProj.ng_modes || []).map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
@@ -1145,6 +1249,10 @@
 
         // ================= APP CONTROLLER =================
         window.app = {
+            setSoloNgMode(mode) {
+                state.soloNgMode = state.soloNgMode === mode && mode !== 'all' ? 'all' : mode;
+                renderCharts();
+            },
             switchTab(tab) {
                 ['operator','dashboard','admin'].forEach(k => {
                     $(`section${k[0].toUpperCase()+k.slice(1)}`).classList.toggle('hidden', k !== tab);
@@ -1275,7 +1383,6 @@
                 $('reportViewerModal').classList.remove('hidden');
             },
 
-            // Unified Single & Bulk Edit Modal
             openNgModal(rid) {
                 if (!state.curProj) return;
                 const isBulk = !rid;
@@ -1304,7 +1411,6 @@
             },
             closeNgModal() { state.modalNgId = null; $('ngEditModal').classList.add('hidden'); },
 
-            // Selection (with Shift+Click range), Find & Replace, Inline Spreadsheet Edit
             clickRowChk(e, rid, idx) {
                 const rev = [...state.filtered].reverse(), checked = e.target.checked;
                 if (e.shiftKey && state.lastIdx !== -1) {
@@ -1484,7 +1590,6 @@
             } catch (err) { showAlert(err.message, 'error'); } finally { btn.disabled = false; btn.textContent = 'Pin Action'; }
         };
 
-        // Unified Single & Bulk Edit Submit
         $('ngEditForm').onsubmit = async e => {
             e.preventDefault();
             const isBulk = !state.modalNgId, btn = $('mNgSaveBtn');
@@ -1513,7 +1618,6 @@
             finally { btn.disabled = false; btn.textContent = '💾 Save Changes'; }
         };
 
-        // Export Real Excel (.xlsx) with Record_ID for Seamless Round-Trip Editing
         $('btnExportExcel').onclick = async () => {
             if (!state.curProj || !state.filtered.length) return showAlert('Tiada data untuk dieksport!', 'error');
             await ensureXLSX();
@@ -1534,3 +1638,4 @@
     </script>
 </body>
 </html>
+```[cite: 3]
