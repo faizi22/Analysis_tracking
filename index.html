@@ -108,7 +108,7 @@
                         <input type="date" id="dashboardToDate" class="bg-transparent text-xs font-medium outline-none cursor-pointer">
                         <button type="button" id="btnClearDateRange" class="hidden text-xs font-bold text-zinc-400 hover:text-red-600 pl-1">✕</button>
                     </div>
-                    <!-- Multi-Select NG Mode Checkbox Dropdown -->
+                    <!-- Multi-Select NG Mode Checkbox Dropdown with Search -->
                     <div id="modeDropdownWrap" class="relative">
                         <button type="button" id="modeDropdownBtn" onclick="app.toggleModeDropdown()" class="inp w-auto min-w-[160px] bg-zinc-50 text-xs font-medium flex items-center justify-between gap-2 cursor-pointer">
                             <span id="modeDropdownLabel" class="truncate max-w-[180px]">All NG Modes</span>
@@ -123,15 +123,19 @@
                                     <button type="button" onclick="app.setAllModes(false)" class="text-red-600 font-semibold hover:underline">Clear</button>
                                 </div>
                             </div>
-                            <div id="modeCheckboxesList" class="max-h-64 overflow-y-auto p-1.5 space-y-0.5 text-xs"></div>
+                            <div class="p-2 border-b border-zinc-100 bg-white">
+                                <input type="text" id="modeSearchInput" placeholder="🔍 Cari NG Mode..." oninput="app.filterModeList(this.value)" class="inp py-1 px-2 text-xs">
+                            </div>
+                            <div id="modeCheckboxesList" class="max-h-60 overflow-y-auto p-1.5 space-y-0.5 text-xs"></div>
                         </div>
                     </div>
+                    <button type="button" onclick="app.resetDashFilters()" class="btn btn-soft-amber py-1.5" title="Kembalikan semua tapisan projek ini ke asal">↺ Reset Filters</button>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5 shrink-0">
                     <button type="button" onclick="app.openNewAction()" class="btn btn-green">+ Add Action</button>
                     <button type="button" onclick="app.toggleExcelBox('dashboard')" class="btn btn-soft-green">📥 Import / Sync Excel</button>
                     <button type="button" id="btnExportExcel" class="btn btn-dark">⬇ Export Excel</button>
-                    <button type="button" id="btnRefreshDashboard" class="btn btn-soft">↻</button>
+                    <button type="button" id="btnRefreshDashboard" class="btn btn-soft" title="Refresh Data">↻</button>
                 </div>
             </div>
 
@@ -514,7 +518,7 @@
 
         const state = {
             projects: [], rawRecs: [], actions: [], filtered: [], filteredActions: [],
-            curProj: null, modeCounts: {}, allModes: [], selectedModes: new Set(),
+            curProj: null, modeCounts: {}, allModes: [], selectedModes: new Set(), modeSearch: '',
             excelRows: [], excelNewModes: [], excelSlot: '',
             editProjId: null, editActId: null, modalNgId: null, rmReport: false,
             selectedIds: new Set(), lastIdx: -1, inlineEdit: false, dirtyMap: {},
@@ -557,8 +561,19 @@
         function getProjPrefs(pid) {
             return getAllPrefs()[String(pid)] || null;
         }
+        function clearProjPrefs(pid) {
+            try {
+                const all = getAllPrefs();
+                delete all[String(pid)];
+                localStorage.setItem(CFG.PREFS_KEY, JSON.stringify(all));
+            } catch {}
+        }
 
-        // ================= MULTI-SELECT NG MODE DROPDOWN =================
+        // ================= MULTI-SELECT NG MODE DROPDOWN (WITH SEARCH) =================
+        function getVisibleModes() {
+            const q = state.modeSearch.trim().toLowerCase();
+            return q ? state.allModes.filter(m => m.toLowerCase().includes(q)) : state.allModes;
+        }
         function renderModeDropdown() {
             const total = state.allModes.length, selCount = state.selectedModes.size;
             let lbl = 'All NG Modes';
@@ -569,15 +584,16 @@
             else lbl = `${selCount} / ${total} NG Modes`;
             $('modeDropdownLabel').textContent = lbl;
 
-            $('modeCheckboxesList').innerHTML = state.allModes.length
-                ? state.allModes.map(m => {
+            const visible = getVisibleModes();
+            $('modeCheckboxesList').innerHTML = visible.length
+                ? visible.map(m => {
                     const checked = state.selectedModes.has(m) ? 'checked' : '';
                     return `<label class="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-zinc-100 cursor-pointer select-none">
                         <input type="checkbox" value="${esc(m)}" ${checked} onchange="app.toggleSingleMode(this.value, this.checked)" class="rounded cursor-pointer shrink-0">
                         <span class="truncate text-zinc-800 font-medium">${esc(m)}</span>
                     </label>`;
                 }).join('')
-                : '<p class="p-2 text-center text-zinc-400">Tiada NG Mode.</p>';
+                : `<p class="p-2 text-center text-zinc-400">${state.allModes.length ? 'Tiada padanan carian.' : 'Tiada NG Mode.'}</p>`;
         }
 
         document.addEventListener('click', e => {
@@ -1205,6 +1221,7 @@
             if (!state.curProj) return;
             try { localStorage.setItem(CFG.LAST_PROJ_KEY, String(pid)); } catch {}
             state.selectedIds.clear(); state.dirtyMap = {}; state.lastIdx = -1;
+            state.modeSearch = ''; if ($('modeSearchInput')) $('modeSearchInput').value = '';
             await ensureChartJS();
 
             const numP = getParams(state.curProj).filter(p => p.type === 'number');
@@ -1225,7 +1242,6 @@
             });
             state.actions.forEach((a, i) => a.num = i + 1);
 
-            // Build complete list of NG Modes (from project config + any existing records)
             state.allModes = [...new Set([...(state.curProj.ng_modes || []), ...state.rawRecs.map(r => r.ng_mode).filter(Boolean)])];
 
             // Restore saved preferences for this project (if any)
@@ -1275,14 +1291,49 @@
                 if (tab !== 'admin') this.lockAdmin();
                 this.refreshProjects(tab === 'dashboard');
             },
-            toggleModeDropdown() { $('modeDropdownMenu').classList.toggle('hidden'); },
+            toggleModeDropdown() {
+                const menu = $('modeDropdownMenu');
+                menu.classList.toggle('hidden');
+                if (!menu.classList.contains('hidden')) setTimeout(() => $('modeSearchInput')?.focus(), 50);
+            },
+            filterModeList(q) {
+                state.modeSearch = q;
+                renderModeDropdown();
+            },
             toggleSingleMode(mode, checked) {
                 checked ? state.selectedModes.add(mode) : state.selectedModes.delete(mode);
                 renderModeDropdown(); saveDashPrefs(); applyFilters();
             },
             setAllModes(selectAll) {
-                state.selectedModes = selectAll ? new Set(state.allModes) : new Set();
+                const targets = getVisibleModes();
+                targets.forEach(m => selectAll ? state.selectedModes.add(m) : state.selectedModes.delete(m));
                 renderModeDropdown(); saveDashPrefs(); applyFilters();
+            },
+            resetDashFilters() {
+                if (!state.curProj) return;
+                clearProjPrefs(state.curProj.id);
+                state.selectedModes = new Set(state.allModes);
+                state.modeSearch = ''; if ($('modeSearchInput')) $('modeSearchInput').value = '';
+                $('dashboardDateFilter').value = 'all';
+                $('dashboardFromDate').value = '';
+                $('dashboardToDate').value = '';
+                $('ngGroupSelect').value = 'weekly';
+                $('toggleNgRateOverlay').checked = true;
+                $('trendGroupSelect').value = 'raw';
+                $('inputLSL').value = '';
+                $('inputUSL').value = '';
+                const numP = getParams(state.curProj).filter(p => p.type === 'number');
+                if (numP.length) {
+                    $('trendParamSelect').value = numP[0].label;
+                    $('scatterXSelect').value = numP[0].label;
+                    $('scatterYSelect').value = (numP[1] || numP[0]).label;
+                } else {
+                    $('trendParamSelect').value = '__ALL__';
+                }
+                $('modeDropdownMenu').classList.add('hidden');
+                renderModeDropdown();
+                applyFilters();
+                showAlert('Semua tapisan projek dikembalikan ke tetapan asal.');
             },
             toggleExcelBox(slot) { mountExcelBox(state.excelSlot === slot ? '' : slot); },
             closeExcelBox() { mountExcelBox(''); },
