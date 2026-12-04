@@ -27,13 +27,9 @@
         .btn-soft-red { background: #fef2f2; color: #b91c1c; border-color: #fecaca; } .btn-soft-red:hover { background: #fee2e2; }
         .modal-bg { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.6); backdrop-filter: blur(2px); display: flex; align-items: center; justify-content: center; padding: 1rem; }
         .modal-bg.hidden { display: none; }
-        .ng-chip { padding: .28rem .65rem; border-radius: 9999px; font-size: .7rem; font-weight: 600; border: 1px solid #e4e4e7; background: #f4f4f5; color: #3f3f46; cursor: pointer; transition: .12s; }
-        .ng-chip:hover { background: #e4e4e7; }
-        .ng-chip.active { background: #18181b; color: #fff; border-color: #18181b; }
     </style>
 </head>
 <body class="antialiased min-h-screen">
-
     <!-- Top Navigation -->
     <header class="bg-white border-b border-zinc-200 sticky top-0 z-30">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 flex items-center justify-between h-14">
@@ -61,26 +57,21 @@
                 </div>
                 <button type="button" onclick="app.toggleExcelBox('operator')" class="btn btn-soft-green shrink-0">📥 Upload Excel</button>
             </div>
-
             <form id="ngForm" class="space-y-4">
                 <div>
                     <label class="lbl">Machine / Project <span class="text-red-500">*</span></label>
                     <select id="projectSelect" required class="inp"><option value="">Loading projects...</option></select>
                 </div>
-
                 <!-- Reusable Excel Import / Sync Box -->
                 <div id="excelBoxSlotOp"></div>
-
                 <div class="grid grid-cols-2 gap-3">
                     <div><label class="lbl">Date</label><input type="date" id="recordedDate" required class="inp bg-zinc-50"></div>
                     <div><label class="lbl">Time</label><input type="time" id="recordedTime" step="1" required class="inp bg-zinc-50"></div>
                 </div>
-
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div><label class="lbl">Operator ID / Name <span class="text-red-500">*</span></label><input type="text" id="operatorName" required placeholder="e.g. OP-102" class="inp"></div>
                     <div><label class="lbl">NG Mode (Defect) <span class="text-red-500">*</span></label><select id="ngModeSelect" required disabled class="inp"><option value="">Select Project First</option></select></div>
                 </div>
-
                 <div id="dynamicParamsContainer" class="space-y-2.5 pt-3 border-t border-zinc-100 hidden">
                     <div class="flex justify-between items-center">
                         <span class="text-xs font-bold uppercase tracking-wider text-blue-600">Machine Parameters</span>
@@ -88,12 +79,10 @@
                     </div>
                     <div id="dynamicFields" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
                 </div>
-
                 <div class="pt-3 border-t border-zinc-100">
                     <div class="flex justify-between mb-1"><label for="ngTotalOutput" class="lbl mb-0">Total Output Units (Opt)</label><span class="text-[11px] text-zinc-400">For exact NG Rate %</span></div>
                     <input type="number" step="1" min="0" id="ngTotalOutput" placeholder="e.g. 500" class="inp bg-zinc-50/60">
                 </div>
-
                 <div><label class="lbl">Remarks (Opt)</label><textarea id="remarks" rows="2" placeholder="Action taken or notes..." class="inp"></textarea></div>
                 <button type="submit" class="btn btn-dark w-full py-2.5 text-sm">Save NG Record</button>
             </form>
@@ -119,7 +108,24 @@
                         <input type="date" id="dashboardToDate" class="bg-transparent text-xs font-medium outline-none cursor-pointer">
                         <button type="button" id="btnClearDateRange" class="hidden text-xs font-bold text-zinc-400 hover:text-red-600 pl-1">✕</button>
                     </div>
-                    <select id="dashboardModeFilter" class="inp w-auto bg-zinc-50 text-xs font-medium"><option value="all">All NG Modes</option></select>
+                    <!-- Multi-Select NG Mode Checkbox Dropdown -->
+                    <div id="modeDropdownWrap" class="relative">
+                        <button type="button" id="modeDropdownBtn" onclick="app.toggleModeDropdown()" class="inp w-auto min-w-[160px] bg-zinc-50 text-xs font-medium flex items-center justify-between gap-2 cursor-pointer">
+                            <span id="modeDropdownLabel" class="truncate max-w-[180px]">All NG Modes</span>
+                            <span class="text-[10px] text-zinc-500">▼</span>
+                        </button>
+                        <div id="modeDropdownMenu" class="hidden absolute left-0 mt-1.5 w-72 bg-white border border-zinc-200 rounded-xl shadow-xl z-40 overflow-hidden">
+                            <div class="px-3 py-2 bg-zinc-50 border-b border-zinc-200 flex items-center justify-between text-[11px]">
+                                <span class="font-bold text-zinc-700">Pilih NG Mode</span>
+                                <div class="flex gap-2">
+                                    <button type="button" onclick="app.setAllModes(true)" class="text-blue-600 font-semibold hover:underline">Select All</button>
+                                    <span class="text-zinc-300">|</span>
+                                    <button type="button" onclick="app.setAllModes(false)" class="text-red-600 font-semibold hover:underline">Clear</button>
+                                </div>
+                            </div>
+                            <div id="modeCheckboxesList" class="max-h-64 overflow-y-auto p-1.5 space-y-0.5 text-xs"></div>
+                        </div>
+                    </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5 shrink-0">
                     <button type="button" onclick="app.openNewAction()" class="btn btn-green">+ Add Action</button>
@@ -188,20 +194,16 @@
 
             <!-- Chart 1 -->
             <div class="card p-5">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2 pb-2.5 border-b border-zinc-100">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3 pb-2.5 border-b border-zinc-100">
                     <div>
                         <h3 class="text-sm font-bold">1. NG Qty (Bars) vs. NG Rate by Output % (Line)</h3>
-                        <p class="text-xs text-zinc-500">Pilih NG mode di bawah untuk paparkan NG yang dipilih sahaja.</p>
+                        <p class="text-xs text-zinc-500">Normalized using logged Total Output Units alongside Action markers.</p>
                     </div>
                     <select id="ngGroupSelect" class="inp w-auto bg-zinc-50 text-xs font-semibold">
                         <option value="weekly">Weekly View (CW + Month)</option>
                         <option value="daily">Daily View (Date + CW)</option>
                     </select>
                 </div>
-
-                <!-- NG Mode Filter Chips for Chart 1 -->
-                <div id="stackNgChipBar" class="flex flex-wrap items-center gap-1.5 mb-3"></div>
-
                 <div id="floatingActionCard" class="hidden mb-4 p-3.5 rounded-xl bg-white border-2 border-emerald-500 shadow-md max-w-md">
                     <div class="flex items-start justify-between gap-2">
                         <div class="flex items-center gap-2"><span id="cardActionNum" class="w-6 h-6 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center">1</span><h4 id="cardActionTitle" class="font-bold text-sm">Action</h4></div>
@@ -243,7 +245,7 @@
                     <div class="flex flex-col md:flex-row md:items-center justify-between gap-2 mb-3 pb-2.5 border-b border-zinc-100">
                         <div>
                             <h3 class="text-sm font-bold">2. Parameter Setting vs. NG Rate (%) & Action Impact</h3>
-                            <p class="text-xs text-zinc-500">Hover titik tertentu untuk lihat nilai parameter tersebut sahaja.</p>
+                            <p class="text-xs text-zinc-500">Green dashed line shows NG Rate (%) on right axis.</p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2 text-xs">
                             <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold cursor-pointer">
@@ -263,9 +265,8 @@
                     </div>
                     <div class="h-72"><canvas id="trendChart"></canvas></div>
                 </div>
-
                 <div class="card p-5">
-                    <div class="flex items-center justify-between gap-2 mb-2 pb-2 border-b border-zinc-100">
+                    <div class="flex items-center justify-between gap-2 mb-3 pb-2 border-b border-zinc-100">
                         <h3 class="text-sm font-bold">3. Parameter Relationship (X vs Y)</h3>
                         <div class="flex items-center gap-1 text-xs">
                             <select id="scatterXSelect" class="inp w-auto py-1 text-xs"></select>
@@ -273,10 +274,8 @@
                             <select id="scatterYSelect" class="inp w-auto py-1 text-xs"></select>
                         </div>
                     </div>
-                    <div id="scatterNgChipBar" class="flex flex-wrap items-center gap-1 mb-2.5"></div>
-                    <div class="h-56"><canvas id="scatterChart"></canvas></div>
+                    <div class="h-60"><canvas id="scatterChart"></canvas></div>
                 </div>
-
                 <div class="card p-5">
                     <div class="mb-3 pb-2 border-b border-zinc-100"><h3 class="text-sm font-bold">4. NG Mode Breakdown (Pareto 80/20)</h3></div>
                     <div class="h-60"><canvas id="modeBarChart"></canvas></div>
@@ -308,7 +307,6 @@
                         <button type="button" onclick="app.deleteAllFiltered()" class="btn btn-soft-red">🗑️ Padam Semua Ditapis</button>
                     </div>
                 </div>
-
                 <!-- Find & Replace Bar -->
                 <div id="findReplaceBar" class="hidden px-4 py-3 bg-indigo-50/80 border-b border-indigo-200 flex flex-wrap items-end gap-2 text-xs">
                     <div>
@@ -326,7 +324,6 @@
                     <button type="button" onclick="app.runFindReplace()" class="btn btn-blue py-1.5">⚡ Ganti Semua dalam Tapisan</button>
                     <button type="button" onclick="app.toggleFindReplace()" class="btn btn-soft py-1.5">✕</button>
                 </div>
-
                 <!-- Multi-Select Action Bar -->
                 <div id="bulkSelectionBar" class="hidden px-4 py-2 bg-blue-50 border-b border-blue-200 flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div class="flex items-center gap-2">
@@ -340,7 +337,6 @@
                         <button type="button" onclick="app.bulkDeleteSelected()" class="btn btn-red py-1">🗑️ Padam Terpilih</button>
                     </div>
                 </div>
-
                 <div class="overflow-x-auto max-h-[28rem]">
                     <table class="w-full text-left border-collapse text-xs sm:text-sm">
                         <thead class="sticky top-0 z-10"><tr id="recordsTableHeader" class="bg-white text-zinc-500 border-b border-zinc-200"></tr></thead>
@@ -356,18 +352,15 @@
                 <div><h1 class="text-base sm:text-lg font-bold">Register & Manage Projects</h1><p class="text-xs text-zinc-500">Declare Project Name, Line, Process [PN], and Category.</p></div>
                 <button type="button" id="btnLockAdmin" onclick="app.lockAdmin()" class="hidden btn btn-soft">Lock Admin</button>
             </div>
-
             <div id="adminLoginBox" class="space-y-3">
                 <div><label class="lbl">Admin Password</label><input type="password" id="adminPassword" placeholder="Enter admin password" onkeydown="if(event.key==='Enter'){event.preventDefault();app.verifyAdmin();}" class="inp"></div>
                 <button type="button" onclick="app.verifyAdmin()" class="btn btn-dark w-full py-2.5 text-sm">Unlock Admin</button>
             </div>
-
             <div id="adminContentWrap" class="hidden space-y-6">
                 <div id="editModeBanner" class="hidden p-3 rounded-lg bg-amber-50 border border-amber-300 flex items-center justify-between gap-3">
                     <div><span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-amber-200 text-amber-900">Edit Mode</span><p id="editingProjectLabel" class="text-xs font-semibold text-amber-900 mt-1"></p></div>
                     <button type="button" onclick="app.cancelEditProject()" class="btn btn-soft py-1">Cancel Edit</button>
                 </div>
-
                 <form id="adminForm" class="space-y-4">
                     <div><label class="lbl">Project / Machine Name *</label><input type="text" id="adminProjectTitle" required placeholder="e.g. Screwing Robot 1 Trial" class="inp"></div>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-xl bg-zinc-50 border border-zinc-200">
@@ -391,7 +384,6 @@
                         <button type="button" id="adminCancelBtn" onclick="app.cancelEditProject()" class="hidden btn btn-soft px-5 py-2.5">Cancel</button>
                     </div>
                 </form>
-
                 <div class="pt-4 border-t border-zinc-200 space-y-3">
                     <div class="flex items-center justify-between">
                         <h3 class="lbl mb-0">Active Projects</h3>
@@ -499,6 +491,8 @@
             R2_KEY: '1c316fa926f2c55f9045723053f1ff5e',
             R2_SEC: 'b693f06bc513d1eb5b7586d32b3883f6182c775f6c35af5fd8f7efa5457b2a80',
             ACT_MODE: '__ACTION_TAKEN__',
+            PREFS_KEY: 'ng_tracker_dash_prefs_v1',
+            LAST_PROJ_KEY: 'ng_tracker_last_dash_proj',
             MONTHS: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
             COLORS: ['#ef4444','#f59e0b','#3b82f6','#10b981','#8b5cf6','#06b6d4','#f97316','#ec4899','#475569','#14b8a6']
         };
@@ -512,15 +506,16 @@
             '11': { NEJIROBO: ['PN308-1 SCREWING ROBOT 1','PN308-2 SCREWING ROBOT 2','PN308-3 SCREWING ROBOT 3','PN408-1 SCREWING ROBOT 4','PN408-2 SCREWING ROBOT 5','PN410-1 SCREWING ROBOT 6','PN410-2 SCREWING ROBOT 7','PN412-1 SCREWING ROBOT 8','PN412-2 SCREWING ROBOT 9','PN415 HV CONNECTOR SCREWING','PN420-1 SCREWING ROBOT 9','PN420-2 SCREWING ROBOT 9'], PASTING: ['PN306-1 GASKET PASTING','PN306-2 GASKET PASTING','PN403-1 THERMAL COMPOUND','PN403-2 THERMAL COMPOUND','PN404-1 GAP FILLER','PN404-2 GAP FILLER','PN416-1 RTV PASTING','PN416-2 RTV PASTING','PN417-1 GASKET PASTING','PN417-2 GASKET PASTING'], SOLDER: ['PN204-2 SOLDER VISUAL'], TESTER: ['PN205 ICT','PN206 FCT','PN502-1 ISOLATION TEST','PN502-2 ISOLATION TEST','PN503-1 KEY OFF ENERGY CONSUMPTION','PN503-2 KEY OFF ENERGY CONSUMPTION','PN504-1 FINAL PERFORMANCE TEST','PN504-2 FINAL PERFORMANCE TEST'] },
             '12': { NEJIROBO: ['PN305-1 BOTTOM COVER SCREWING 1','PN305-2 BOTTOM COVER SCREWING 2','PN406-1 FILTER PCB SCREWING 1','PN406-2 FILTER PCB SCREWING 2','PN412-1 POWER PCB SCREWING 1','PN412-2 POWER PCB SCREWING 2','PN414 PART SCREWING','PN421 PART SCREWING','PN422-1 PART SCREWING 1','PN422-2 PART SCREWING 2','PN426-1 TOP COVER SCREWING 1','PN426-2 TOP COVER SCREWING 2'], PASTING: ['PN219 HUMISEAL BACK','PN220 HUMISEAL FRONT','PN303 GASKET PASTING','PN402 THERMAL COMPOUND PASTING 1','PN408 RTV PASTING','PN410 THERMAL COMPOUND PASTING 2','PN419-1 RTV PASTING','PN419-2 GASKET FILLING','PN420 RTV FILLING 2 / GASKET FILLING 2','PN424 GASKET PASTING 3'], SOLDER: ['PN212-1 AOI-1','PN212-2 AOI-2','PN213 VISUAL CHECK','VISUAL 200'], TESTER: ['BURN IN LC202','BURN IN LC203','BURN IN LC401','BURN IN LC402','BURN IN LC403','BURN IN LC404','PN215 ICT : CONTROL PCB','PN216-1 FCT : CONTROL PCB','PN217 ICT : POWER PCB','PN218-1 FCT : POWER PCB','PN218-3 FCT : POWER PCB','PN218-4 FCT : POWER PCB','PN502-2 ISOLATION','PN505-2 EOL SAMPLE TEST 2','PN506-2 T21 EOL SIMPLE TEST 2','PN506-3 T21 EOL SIMPLE TEST 3','PN506-4 T21 EOL SIMPLE TEST 4','PN510-1 T23 EOL FUNCTION TEST 1','PN511-1 T24 EOL FUNCTION TEST 2','SAMPLING'] }
         };
-        const SORTED_LINES = Object.keys(LINE_MASTER).sort((a,b) => +a - +b);
 
+        const SORTED_LINES = Object.keys(LINE_MASTER).sort((a,b) => +a - +b);
         const $ = id => document.getElementById(id);
         const $$ = sel => document.querySelectorAll(sel);
         const sb = window.supabase?.createClient(CFG.SB_URL, CFG.SB_KEY);
 
         const state = {
             projects: [], rawRecs: [], actions: [], filtered: [], filteredActions: [],
-            curProj: null, modeCounts: {}, soloNgMode: 'all', excelRows: [], excelNewModes: [], excelSlot: '',
+            curProj: null, modeCounts: {}, allModes: [], selectedModes: new Set(),
+            excelRows: [], excelNewModes: [], excelSlot: '',
             editProjId: null, editActId: null, modalNgId: null, rmReport: false,
             selectedIds: new Set(), lastIdx: -1, inlineEdit: false, dirtyMap: {},
             charts: {}, scripts: {}, pluginReady: false
@@ -531,6 +526,64 @@
         }));
         const ensureChartJS = () => loadScript('https://cdn.jsdelivr.net/npm/chart.js');
         const ensureXLSX = () => loadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
+
+        // ================= LOCAL STORAGE PREFERENCES (PER PROJECT) =================
+        function getAllPrefs() {
+            try { return JSON.parse(localStorage.getItem(CFG.PREFS_KEY) || '{}'); } catch { return {}; }
+        }
+        function saveDashPrefs() {
+            if (!state.curProj) return;
+            try {
+                const pid = String(state.curProj.id);
+                localStorage.setItem(CFG.LAST_PROJ_KEY, pid);
+                const all = getAllPrefs();
+                all[pid] = {
+                    selectedModes: [...state.selectedModes],
+                    dateFilter: $('dashboardDateFilter').value,
+                    fromDate: $('dashboardFromDate').value,
+                    toDate: $('dashboardToDate').value,
+                    ngGroup: $('ngGroupSelect').value,
+                    toggleNgRateOverlay: $('toggleNgRateOverlay').checked,
+                    trendGroup: $('trendGroupSelect').value,
+                    trendParam: $('trendParamSelect').value,
+                    inputLSL: $('inputLSL').value,
+                    inputUSL: $('inputUSL').value,
+                    scatterX: $('scatterXSelect').value,
+                    scatterY: $('scatterYSelect').value
+                };
+                localStorage.setItem(CFG.PREFS_KEY, JSON.stringify(all));
+            } catch {}
+        }
+        function getProjPrefs(pid) {
+            return getAllPrefs()[String(pid)] || null;
+        }
+
+        // ================= MULTI-SELECT NG MODE DROPDOWN =================
+        function renderModeDropdown() {
+            const total = state.allModes.length, selCount = state.selectedModes.size;
+            let lbl = 'All NG Modes';
+            if (total === 0) lbl = 'No NG Modes';
+            else if (selCount === 0) lbl = '0 NG Modes Selected';
+            else if (selCount === total) lbl = `All NG Modes (${total})`;
+            else if (selCount === 1) lbl = [...state.selectedModes][0];
+            else lbl = `${selCount} / ${total} NG Modes`;
+            $('modeDropdownLabel').textContent = lbl;
+
+            $('modeCheckboxesList').innerHTML = state.allModes.length
+                ? state.allModes.map(m => {
+                    const checked = state.selectedModes.has(m) ? 'checked' : '';
+                    return `<label class="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-zinc-100 cursor-pointer select-none">
+                        <input type="checkbox" value="${esc(m)}" ${checked} onchange="app.toggleSingleMode(this.value, this.checked)" class="rounded cursor-pointer shrink-0">
+                        <span class="truncate text-zinc-800 font-medium">${esc(m)}</span>
+                    </label>`;
+                }).join('')
+                : '<p class="p-2 text-center text-zinc-400">Tiada NG Mode.</p>';
+        }
+
+        document.addEventListener('click', e => {
+            const wrap = $('modeDropdownWrap');
+            if (wrap && !wrap.contains(e.target)) $('modeDropdownMenu')?.classList.add('hidden');
+        });
 
         // ================= CLOUDFLARE R2 UPLOADER =================
         async function uploadToR2(file) {
@@ -570,13 +623,11 @@
         const fmtDate = s => { const d = new Date(`${s}T00:00:00`); return isNaN(d) ? s : `${String(d.getDate()).padStart(2,'0')} ${CFG.MONTHS[d.getMonth()]} ${d.getFullYear()}`; };
         const fmtTime = s => { if (!s) return ''; let [h, m='00'] = s.split(':'); h = +h; return `${String(h%12||12).padStart(2,'0')}:${m} ${h>=12?'PM':'AM'}`; };
         const normTime = t => !t ? '08:00:00' : t.length === 5 ? `${t}:00` : t.slice(0, 8);
-
         const setNow = () => {
             const now = new Date(), d = toYMD(now), t = now.toTimeString().slice(0, 8);
             $('recordedDate').value = d; $('recordedTime').value = t;
             if (!state.editActId) { $('actionDate').value = d; $('actionTime').value = t.slice(0, 5); }
         };
-
         const getWeekInfo = dStr => {
             const d = new Date(`${dStr}T00:00:00`);
             if (isNaN(d)) return { cw: 'CW--', dayMonth: dStr, monthShort: '', weekMonthShort: '', weekSortKey: dStr, dayAxisLabel: dStr };
@@ -587,7 +638,6 @@
             const cw = `CW${String(1 + Math.ceil((thu - t) / 604800000)).padStart(2,'0')}`;
             return { cw, dayMonth, monthShort: CFG.MONTHS[d.getMonth()], weekMonthShort: wm, weekSortKey: `${yr}-${cw}`, dayAxisLabel: `${dayMonth} • ${cw}` };
         };
-
         const getParams = proj => (proj?.parameter_labels || []).map(x => typeof x === 'string' ? { label: x.trim(), type: 'number' } : x?.label ? { label: String(x.label).trim(), type: x.type === 'text' ? 'text' : 'number' } : null).filter(x => x?.label);
         const getProjMeta = proj => { const m = (proj?.parameter_labels || []).find(x => x?._meta) || {}; return { line: String(proj?.line || m.line || ''), process: String(proj?.process || m.process || ''), category: String(proj?.category || m.category || '') }; };
         const calcStats = arr => { const v = arr.filter(x => x !== null && x !== '' && !isNaN(x)).map(Number), n = v.length; if (!n) return { mean: 0, std: 0, n: 0 }; const mean = v.reduce((a,b) => a + b, 0) / n; return { mean, std: Math.sqrt(v.reduce((a,b) => a + (b - mean)**2, 0) / n), n }; };
@@ -598,7 +648,6 @@
             acts.forEach(a => { const v = +(a.totalOutput); if (v > 0) out += v; });
             return { totalOutput: out, defectRatePct: out > 0 ? (recs.length / out) * 100 : null };
         };
-
         async function batchRun(items, fn, size = 40) {
             for (let i = 0; i < items.length; i += size) {
                 const res = await Promise.all(items.slice(i, i + size).map(fn));
@@ -639,7 +688,6 @@
             if (m) { let hr = +m[1]; const ap = (m[4]||'').toUpperCase(); if (ap==='PM'&&hr<12) hr+=12; if (ap==='AM'&&hr===12) hr=0; return `${String(hr).padStart(2,'0')}:${m[2]}:${m[3]||'00'}`; }
             return '08:00:00';
         }
-
         function mountExcelBox(slot) {
             $('excelBoxSlotOp').innerHTML = ''; $('excelBoxSlotDash').innerHTML = '';
             if (!slot) { state.excelSlot = ''; return; }
@@ -647,9 +695,7 @@
             const target = slot === 'operator' ? $('excelBoxSlotOp') : $('excelBoxSlotDash');
             target.appendChild($('excelBoxTpl').content.cloneNode(true));
             ensureXLSX();
-
             const getActiveProj = () => state.projects.find(p => String(p.id) === String(slot === 'operator' ? $('projectSelect').value : $('dashboardProjectSelect').value));
-
             $('btnDownloadTemplate').onclick = async () => {
                 const proj = getActiveProj(); if (!proj) return showAlert('Pilih Project dahulu.', 'error');
                 await ensureXLSX();
@@ -659,7 +705,6 @@
                 const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([row]), 'NG_Data');
                 XLSX.writeFile(wb, `${(proj.project_title || 'Project').replace(/\s+/g,'_')}_Template.xlsx`);
             };
-
             $('excelFileInput').onchange = async e => {
                 const file = e.target.files?.[0], proj = getActiveProj();
                 state.excelRows = []; state.excelNewModes = [];
@@ -671,11 +716,9 @@
                         const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array' });
                         const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
                         if (!rows.length) return showAlert('Fail Excel kosong.', 'error');
-
                         const headers = Object.keys(rows[0]), lookup = {};
                         headers.forEach(h => lookup[normKey(h)] = h);
                         const findCol = aliases => aliases.map(a => lookup[normKey(a)]).find(Boolean) || null;
-
                         const cId = findCol(['Record_ID', 'ID', 'RecordID']);
                         const cDate = findCol(['Date', 'Recorded_Date', 'Tarikh']);
                         const cTime = findCol(['Time', 'Recorded_Time', 'Masa']);
@@ -683,23 +726,19 @@
                         const cMode = findCol(['NG_Mode', 'NG', 'Defect', 'Defect_Mode', 'Mode']);
                         const cTo = findCol(['Total_Output', 'Total_Output_Units', 'Output']);
                         const cRem = findCol(['Remarks', 'Remark', 'Catatan', 'Notes']);
-
                         const params = getParams(proj);
                         const matched = params.map(p => ({ p, h: findCol([p.label]) })).filter(x => x.h);
                         const modeMap = Object.fromEntries((proj.ng_modes || []).map(m => [m.toLowerCase().trim(), m]));
                         const defMode = proj.ng_modes?.[0] || 'Unspecified NG';
                         const newModes = new Set();
-
                         rows.forEach(r => {
                             if (!headers.some(h => String(r[h]).trim() !== '')) return;
                             const rawM = cMode && String(r[cMode]).trim() ? String(r[cMode]).trim() : defMode;
                             const finalM = modeMap[rawM.toLowerCase()] || rawM;
                             if (!modeMap[rawM.toLowerCase()]) newModes.add(finalM);
-
                             const pv = {};
                             matched.forEach(({ p, h }) => { const v = r[h]; pv[p.label] = p.type === 'text' ? String(v ?? '').trim() : (v !== '' && !isNaN(v) ? +v : 0); });
                             if (cTo && r[cTo] !== '' && +r[cTo] > 0) pv._total_output = +r[cTo];
-
                             const recId = cId && String(r[cId]).trim() ? String(r[cId]).trim() : null;
                             state.excelRows.push({
                                 _id: recId, project_id: proj.id,
@@ -710,7 +749,6 @@
                                 remarks: cRem && String(r[cRem]).trim() ? String(r[cRem]).trim() : null
                             });
                         });
-
                         state.excelNewModes = [...newModes];
                         if (!state.excelRows.length) return showAlert('Tiada baris sah dijumpai.', 'error');
                         const syncCount = state.excelRows.filter(x => x._id).length;
@@ -724,7 +762,6 @@
                 };
                 reader.readAsArrayBuffer(file);
             };
-
             $('btnProcessExcelUpload').onclick = async () => {
                 const proj = getActiveProj(); if (!sb || !proj || !state.excelRows.length) return;
                 const mode = $('excelUploadMode').value, btn = $('btnProcessExcelUpload');
@@ -772,7 +809,6 @@
             const opts = SORTED_LINES.map(l => `<option value="${l}">Line ${l}</option>`).join('');
             $('adminLineSelect').innerHTML = '<option value="">-- Select Line --</option>' + opts;
             $('adminFilterLine').innerHTML = '<option value="all">Filter: All Lines</option>' + opts;
-
             $('adminParamsGrid').innerHTML = Array.from({ length: 15 }, (_, idx) => {
                 const i = idx + 1;
                 return `<div class="p-2 rounded-lg border border-zinc-200 bg-zinc-50/60 space-y-1">
@@ -784,14 +820,12 @@
                 </div>`;
             }).join('');
         }
-
         const setParamBtn = (btn, type) => {
             const isT = type === 'text';
             btn.dataset.type = isT ? 'text' : 'number';
             btn.textContent = isT ? 'Abc Text' : '# Number';
             btn.className = `px-1.5 py-0.5 rounded text-[10px] font-bold border ${isT ? 'bg-amber-100 text-amber-800 border-amber-300' : 'bg-blue-100 text-blue-700 border-blue-200'}`;
         };
-
         function onAdminLineChange(line, preserveProc = '') {
             const ps = $('adminProcessSelect'), cs = $('adminCategorySelect');
             $('adminCatAutoBadge').classList.add('hidden');
@@ -805,14 +839,12 @@
                 if (cat) { cs.value = cat; $('adminCatAutoBadge').classList.remove('hidden'); }
             } else cs.value = '';
         }
-
         function renderAdminProjectsList() {
             const fl = $('adminFilterLine').value, fp = $('adminFilterProcess').value, fc = $('adminFilterCategory').value;
             const procs = new Set();
             (fl !== 'all' && LINE_MASTER[fl] ? [fl] : SORTED_LINES).forEach(l => Object.values(LINE_MASTER[l]).forEach(a => a.forEach(p => procs.add(p))));
             $('adminFilterProcess').innerHTML = '<option value="all">Filter: All Processes</option>' + [...procs].map(p => `<option value="${p}">${p}</option>`).join('');
             if ([...procs].includes(fp)) $('adminFilterProcess').value = fp;
-
             const list = state.projects.filter(p => {
                 const m = getProjMeta(p);
                 return (fl === 'all' || m.line === fl) && (fp === 'all' || m.process === fp) && (fc === 'all' || m.category === fc);
@@ -832,7 +864,6 @@
                 </div>`;
             }).join('') : '<p class="text-xs text-zinc-400 text-center py-3">No matching projects.</p>';
         }
-
         function renderOpFields(pid, preserve) {
             const prev = {}; if (preserve) $$('.dyn-in').forEach(el => prev[el.dataset.lbl] = el.value);
             const prevM = $('ngModeSelect').value;
@@ -841,7 +872,6 @@
             $('ngModeSelect').disabled = false;
             $('ngModeSelect').innerHTML = '<option value="">-- Select NG Mode --</option>' + (proj.ng_modes || []).map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
             if (preserve && prevM) $('ngModeSelect').value = prevM;
-
             const ps = getParams(proj);
             $('dynamicParamsContainer').classList.toggle('hidden', !ps.length);
             $('dynamicFields').innerHTML = ps.map(p => {
@@ -851,7 +881,7 @@
             }).join('');
         }
 
-        // ================= CHARTS (ONLY SELECTED NG MODE DISPLAY & SINGLE-ITEM HOVER) =================
+        // ================= CHARTS =================
         const badgesPlugin = {
             id: 'actionBadgesPlugin',
             afterDraw(chart, _, opts) {
@@ -883,31 +913,6 @@
                 ctx.restore();
             }
         };
-
-        const COMPACT_TOOLTIP = {
-            padding: 8,
-            boxWidth: 8,
-            boxHeight: 8,
-            titleFont: { size: 11, weight: 'bold' },
-            bodyFont: { size: 11 },
-            filter: item => item.parsed.y !== null && item.parsed.y !== 0
-        };
-
-        function renderNgChips() {
-            const modes = Object.keys(state.modeCounts);
-            if (state.soloNgMode !== 'all' && !modes.includes(state.soloNgMode)) state.soloNgMode = 'all';
-            const html = modes.length
-                ? `<button type="button" onclick="app.setSoloNgMode('all')" class="ng-chip ${state.soloNgMode === 'all' ? 'active' : ''}">All NG Modes (${modes.length})</button>`
-                    + modes.map((m, i) => {
-                        const active = state.soloNgMode === m;
-                        const col = CFG.COLORS[i % CFG.COLORS.length];
-                        return `<button type="button" onclick="app.setSoloNgMode('${esc(m).replace(/'/g,"\\'")}')" class="ng-chip ${active ? 'active' : ''}" style="${active ? `background:${col};border-color:${col};color:#fff;` : ''}"><span style="display:inline-block;width:7px;height:7px;border-radius:9999px;background:${active?'#fff':col};margin-right:5px;"></span>${esc(m)} (${state.modeCounts[m]})</button>`;
-                    }).join('')
-                : '';
-            $('stackNgChipBar').innerHTML = html;
-            $('scatterNgChipBar').innerHTML = html;
-        }
-
         const makeChart = (k, id, cfg) => {
             if (typeof Chart === 'undefined') return;
             if (!state.pluginReady) { Chart.register(badgesPlugin); state.pluginReady = true; }
@@ -916,39 +921,14 @@
 
         function renderCharts() {
             if (!state.curProj) return;
-            renderNgChips();
 
-            // 1. Stack Chart: display ONLY selected NG mode (when soloNgMode !== 'all')
+            // 1. Stack Chart (NG Qty vs NG Rate %)
             const grp = $('ngGroupSelect').value, infoMap = {}, recsMap = {}, actsMap = {};
             state.filtered.forEach(r => { const ti = getWeekInfo(r.recorded_date), k = grp==='weekly'?ti.weekSortKey:r.recorded_date; infoMap[k]=ti; (recsMap[k]??=[]).push(r); });
             state.filteredActions.forEach(a => { const ti = getWeekInfo(a.date), k = grp==='weekly'?ti.weekSortKey:a.date; infoMap[k]=ti; recsMap[k]??=[]; (actsMap[k]??=[]).push(a); });
             const keys = Object.keys(infoMap).sort();
-
-            const visibleModes = Object.keys(state.modeCounts).filter(m => state.soloNgMode === 'all' || state.soloNgMode === m);
-            const stackDs = [
-                {
-                    type: 'line',
-                    label: 'NG Rate (%)',
-                    data: keys.map(k => {
-                        const rList = state.soloNgMode === 'all' ? (recsMap[k] || []) : (recsMap[k] || []).filter(r => r.ng_mode === state.soloNgMode);
-                        const m = calcOutputMetrics(rList, actsMap[k] || []);
-                        return m.defectRatePct !== null ? +m.defectRatePct.toFixed(2) : null;
-                    }),
-                    borderColor: '#059669', backgroundColor: '#059669', borderWidth: 2,
-                    pointRadius: 3.5, pointHoverRadius: 5, pointHitRadius: 6, spanGaps: true, tension: .25, yAxisID: 'yRate', order: 0
-                },
-                ...visibleModes.map(m => {
-                    const colorIdx = Object.keys(state.modeCounts).indexOf(m);
-                    return {
-                        type: 'bar',
-                        label: m,
-                        backgroundColor: CFG.COLORS[colorIdx % CFG.COLORS.length],
-                        borderRadius: 3,
-                        yAxisID: 'y',
-                        data: keys.map(k => (recsMap[k] || []).filter(r => r.ng_mode === m).length)
-                    };
-                })
-            ];
+            const stackDs = [{ type: 'line', label: 'NG Rate (%)', data: keys.map(k => { const m = calcOutputMetrics(recsMap[k]||[], actsMap[k]||[]); return m.defectRatePct !== null ? +m.defectRatePct.toFixed(2) : null; }), borderColor: '#059669', borderWidth: 2, pointRadius: 3.5, pointHitRadius: 8, spanGaps: true, tension: .25, yAxisID: 'yRate', order: 0 }];
+            Object.keys(state.modeCounts).forEach((m, i) => stackDs.push({ type: 'bar', label: m, backgroundColor: CFG.COLORS[i % CFG.COLORS.length], borderRadius: 3, yAxisID: 'y', data: keys.map(k => (recsMap[k]||[]).filter(r => r.ng_mode === m).length) }));
 
             makeChart('stack', 'weeklyStackChart', {
                 type: 'bar',
@@ -958,12 +938,13 @@
                     interaction: { mode: 'nearest', intersect: true },
                     scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } }, yRate: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false } } },
                     plugins: {
-                        legend: { display: false },
+                        legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } },
                         tooltip: {
-                            ...COMPACT_TOOLTIP,
+                            mode: 'nearest', intersect: true,
                             callbacks: {
-                                title: items => items[0] ? items[0].label.replace(',', ' • ') : '',
-                                label: ctx => ctx.dataset.label === 'NG Rate (%)' ? ` NG Rate: ${ctx.parsed.y}%` : ` ${ctx.dataset.label}: ${ctx.parsed.y} units`
+                                label: ctx => ctx.dataset.yAxisID === 'yRate'
+                                    ? ` ${ctx.dataset.label}: ${ctx.parsed.y}%`
+                                    : ` ${ctx.dataset.label}: ${ctx.parsed.y}`
                             }
                         },
                         actionBadgesPlugin: { markers: state.filteredActions.map(a => ({ num: a.num, title: a.title, status: a.status, xIndex: keys.indexOf(grp==='weekly'?a.weekSortKey:a.date) })).filter(m => m.xIndex !== -1) }
@@ -971,7 +952,7 @@
                 }
             });
 
-            // 2. Trend Chart: hover shows ONLY hovered parameter/point
+            // 2. Trend Chart (Parameter Setting vs NG Rate %)
             const numP = getParams(state.curProj).filter(p => p.type === 'number'), selP = $('trendParamSelect').value, tGrp = $('trendGroupSelect').value, showRate = $('toggleNgRateOverlay').checked;
             const bKeys = [], bRecs = {}, xLbl = [], bounds = [], pctS = [], tTitles = [];
             if (tGrp === 'raw') {
@@ -998,18 +979,19 @@
             const tDs = [];
             if (selP === '__ALL__' || !selP) {
                 $('specLimitInputs').classList.add('hidden');
-                numP.forEach((p, i) => tDs.push({ label: p.label, data: getS(p.label), borderColor: CFG.COLORS[i % CFG.COLORS.length], backgroundColor: CFG.COLORS[i % CFG.COLORS.length], tension: .2, pointRadius: 3.5, pointHoverRadius: 5.5, pointHitRadius: 6, yAxisID: 'y' }));
+                numP.forEach((p, i) => tDs.push({ label: p.label, data: getS(p.label), borderColor: CFG.COLORS[i % CFG.COLORS.length], tension: .2, pointRadius: 3, pointHitRadius: 8, yAxisID: 'y' }));
             } else {
                 $('specLimitInputs').classList.remove('hidden');
                 const st = calcStats(state.filtered.map(r => r.parameter_values?.[selP])), sv = getS(selP);
                 const lsl = $('inputLSL').value !== '' ? +$('inputLSL').value : (st.n > 1 ? st.mean - 2*st.std : null);
                 const usl = $('inputUSL').value !== '' ? +$('inputUSL').value : (st.n > 1 ? st.mean + 2*st.std : null);
-                tDs.push({ label: selP, data: sv, borderColor: '#18181b', backgroundColor: '#18181b', pointRadius: 4, pointHoverRadius: 6, pointHitRadius: 6, borderWidth: 2, tension: .15, yAxisID: 'y' });
-                if (st.n) tDs.push({ label: `Avg (${st.mean.toFixed(2)})`, data: sv.map(() => st.mean), borderColor: '#10b981', borderDash: [4,4], pointRadius: 0, pointHitRadius: 0, yAxisID: 'y' });
-                if (usl !== null) tDs.push({ label: `Max (${usl.toFixed(2)})`, data: sv.map(() => usl), borderColor: '#ef4444', borderDash: [6,4], pointRadius: 0, pointHitRadius: 0, yAxisID: 'y' });
-                if (lsl !== null) tDs.push({ label: `Min (${lsl.toFixed(2)})`, data: sv.map(() => lsl), borderColor: '#f97316', borderDash: [6,4], pointRadius: 0, pointHitRadius: 0, yAxisID: 'y' });
+                tDs.push({ label: selP, data: sv, borderColor: '#18181b', pointRadius: 4, pointHitRadius: 8, borderWidth: 2, tension: .15, yAxisID: 'y' });
+                if (st.n) tDs.push({ label: `Avg (${st.mean.toFixed(2)})`, data: sv.map(() => st.mean), borderColor: '#10b981', borderDash: [4,4], pointRadius: 0, yAxisID: 'y' });
+                if (usl !== null) tDs.push({ label: `Max (${usl.toFixed(2)})`, data: sv.map(() => usl), borderColor: '#ef4444', borderDash: [6,4], pointRadius: 0, yAxisID: 'y' });
+                if (lsl !== null) tDs.push({ label: `Min (${lsl.toFixed(2)})`, data: sv.map(() => lsl), borderColor: '#f97316', borderDash: [6,4], pointRadius: 0, yAxisID: 'y' });
             }
-            if (showRate) tDs.push({ label: 'NG Rate (%)', data: pctS, borderColor: '#059669', backgroundColor: '#059669', borderDash: [3,3], pointRadius: 3.5, pointHoverRadius: 5.5, pointHitRadius: 6, spanGaps: true, tension: .3, yAxisID: 'yRate' });
+            if (showRate) tDs.push({ label: 'NG Rate (%)', data: pctS, borderColor: '#059669', borderDash: [3,3], pointRadius: 3, pointHitRadius: 8, spanGaps: true, tension: .3, yAxisID: 'yRate' });
+
             makeChart('trend', 'trendChart', {
                 type: 'line', data: { labels: xLbl, datasets: tDs },
                 options: {
@@ -1018,49 +1000,53 @@
                     scales: { x: { afterFit(s) { if (bounds.length) s.height += 20; } }, y: { position: 'left' }, ...(showRate ? { yRate: { position: 'right', beginAtZero: true, grid: { drawOnChartArea: false } } } : {}) },
                     plugins: {
                         legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } },
-                        tooltip: { ...COMPACT_TOOLTIP, filter: item => item.parsed.y !== null, callbacks: { title: it => tTitles[it[0]?.dataIndex] || '' } },
+                        tooltip: {
+                            mode: 'nearest', intersect: true,
+                            callbacks: {
+                                title: it => tTitles[it[0]?.dataIndex] || '',
+                                label: ctx => ctx.dataset.yAxisID === 'yRate'
+                                    ? ` ${ctx.dataset.label}: ${ctx.parsed.y}%`
+                                    : ` ${ctx.dataset.label}: ${ctx.parsed.y}`
+                            }
+                        },
                         actionBadgesPlugin: { markers: bKeys.length ? state.filteredActions.map(a => { const tk = tGrp==='raw'?`${a.date} ${a.time}`:tGrp==='weekly'?a.weekSortKey:a.date; const idx = bKeys.findIndex(k => k >= tk); return { num: a.num, title: a.title, status: a.status, xIndex: idx === -1 ? bKeys.length - 1 : idx }; }) : [], dateBoundaries: bounds }
                     }
                 }
             });
 
-            // 3. Scatter: display ONLY selected NG mode (when soloNgMode !== 'all')
+            // 3. Scatter Chart (X vs Y)
             const xl = $('scatterXSelect').value || 'Param 1', yl = $('scatterYSelect').value || 'Param 2';
             makeChart('scatter', 'scatterChart', {
                 type: 'scatter',
-                data: {
-                    datasets: visibleModes.map(m => {
-                        const colorIdx = Object.keys(state.modeCounts).indexOf(m);
-                        return {
-                            label: m,
-                            backgroundColor: CFG.COLORS[colorIdx % CFG.COLORS.length],
-                            pointRadius: 5, pointHoverRadius: 7, pointHitRadius: 6,
-                            data: state.filtered.filter(r => r.ng_mode === m).map(r => ({ x: +(r.parameter_values?.[xl]||0), y: +(r.parameter_values?.[yl]||0) }))
-                        };
-                    })
-                },
+                data: { datasets: Object.keys(state.modeCounts).map((m, i) => ({ label: m, backgroundColor: CFG.COLORS[i % CFG.COLORS.length], pointRadius: 5, pointHitRadius: 8, data: state.filtered.filter(r => r.ng_mode === m).map(r => ({ x: +(r.parameter_values?.[xl]||0), y: +(r.parameter_values?.[yl]||0) })) })) },
                 options: {
                     responsive: true, maintainAspectRatio: false,
                     interaction: { mode: 'nearest', intersect: true },
-                    scales: { x: { title: { display: true, text: xl } }, y: { title: { display: true, text: yl } } },
-                    plugins: {
-                        legend: { display: false },
-                        tooltip: { ...COMPACT_TOOLTIP, filter: () => true, callbacks: { label: ctx => ` ${ctx.dataset.label}: (${ctx.parsed.x}, ${ctx.parsed.y})` } }
-                    }
+                    plugins: { tooltip: { mode: 'nearest', intersect: true } },
+                    scales: { x: { title: { display: true, text: xl } }, y: { title: { display: true, text: yl } } }
                 }
             });
 
-            // 4. Pareto: hover shows ONLY hovered bar or line point
+            // 4. Pareto Chart (80/20)
             const modes = Object.keys(state.modeCounts).sort((a,b) => state.modeCounts[b] - state.modeCounts[a]);
             const counts = modes.map(m => state.modeCounts[m]), tot = counts.reduce((a,b) => a+b, 0); let cum = 0;
             makeChart('pareto', 'modeBarChart', {
                 type: 'bar',
-                data: { labels: modes, datasets: [{ type: 'line', label: 'Cumulative %', data: counts.map(c => tot ? +(((cum+=c)/tot)*100).toFixed(1) : 0), borderColor: '#dc2626', backgroundColor: '#dc2626', borderWidth: 2, pointRadius: 3.5, pointHitRadius: 6, yAxisID: 'y1' }, { type: 'bar', label: 'Count', data: counts, backgroundColor: '#18181b', borderRadius: 4, yAxisID: 'y' }] },
+                data: { labels: modes, datasets: [{ type: 'line', label: 'Cumulative %', data: counts.map(c => tot ? +(((cum+=c)/tot)*100).toFixed(1) : 0), borderColor: '#dc2626', borderWidth: 2, pointHitRadius: 8, yAxisID: 'y1' }, { type: 'bar', label: 'Count', data: counts, backgroundColor: '#18181b', borderRadius: 4, yAxisID: 'y' }] },
                 options: {
                     responsive: true, maintainAspectRatio: false,
                     interaction: { mode: 'nearest', intersect: true },
-                    scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, y1: { beginAtZero: true, max: 100, position: 'right', grid: { drawOnChartArea: false } } },
-                    plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } }, tooltip: COMPACT_TOOLTIP }
+                    plugins: {
+                        tooltip: {
+                            mode: 'nearest', intersect: true,
+                            callbacks: {
+                                label: ctx => ctx.dataset.yAxisID === 'y1'
+                                    ? ` ${ctx.dataset.label}: ${ctx.parsed.y}%`
+                                    : ` ${ctx.dataset.label}: ${ctx.parsed.y}`
+                            }
+                        }
+                    },
+                    scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, y1: { beginAtZero: true, max: 100, position: 'right', grid: { drawOnChartArea: false } } }
                 }
             });
         }
@@ -1078,8 +1064,8 @@
             btn.classList.toggle('hidden', !state.inlineEdit);
             btn.textContent = `💾 Simpan (${n})`; btn.disabled = !n;
         }
-
         function renderTables(params, recs, modeCounts) {
+            // Matrix
             $('matrixHeaderRow').innerHTML = '<th class="p-3">NG Mode</th><th class="p-3">Count</th>' + params.map(p => `<th class="p-3">${p.type==='text'?'Top ':'Avg '}${esc(p.label)}</th>`).join('');
             const modes = Object.keys(modeCounts).sort((a,b) => modeCounts[b] - modeCounts[a]);
             if (!modes.length) $('matrixTableBody').innerHTML = `<tr><td colspan="${params.length+2}" class="p-4 text-center text-zinc-400">No data.</td></tr>`;
@@ -1094,26 +1080,22 @@
                     }).join('')}</tr>`;
                 }).join('');
             }
-
+            // Recent NG Logs
             const inl = state.inlineEdit;
             $('recordsTableHeader').innerHTML = inl
                 ? `<th class="p-2 w-8"><input type="checkbox" id="chkSelectAllLogs" class="rounded cursor-pointer"></th><th class="p-2">Date</th><th class="p-2">Time</th><th class="p-2">Operator</th><th class="p-2">NG Mode</th>${params.map(p=>`<th class="p-2">${esc(p.label)}</th>`).join('')}<th class="p-2">Output</th><th class="p-2">Remarks</th><th class="p-2"></th>`
                 : `<th class="p-3 w-8"><input type="checkbox" id="chkSelectAllLogs" class="rounded cursor-pointer"></th><th class="p-3">CW • Date & Time</th><th class="p-3">Operator</th><th class="p-3">NG Mode</th><th class="p-3">Parameters & Output</th><th class="p-3">Remarks</th><th class="p-3 text-right">Actions</th>`;
             $('chkSelectAllLogs').onchange = e => app.selectAllFiltered(e.target.checked);
-
             if (!recs.length) {
                 $('recordsTableBody').innerHTML = `<tr><td colspan="${inl ? params.length+8 : 7}" class="p-4 text-center text-zinc-400">No records found.</td></tr>`;
                 updateSelectionUI(); updateInlineUI(); return;
             }
-
             const allModes = [...new Set([...(state.curProj?.ng_modes || []), ...recs.map(r => r.ng_mode).filter(Boolean)])];
             const rev = [...recs].reverse();
-
             $('recordsTableBody').innerHTML = rev.map((r, idx) => {
                 const rid = String(r.id), chk = state.selectedIds.has(rid) ? 'checked' : '';
                 const cur = state.dirtyMap[rid] || { recorded_date: r.recorded_date, recorded_time: normTime(r.recorded_time), operator_name: r.operator_name, ng_mode: r.ng_mode, parameter_values: { ...(r.parameter_values||{}) }, remarks: r.remarks || '' };
                 const v = cur.parameter_values || {};
-
                 if (inl) {
                     const bg = state.dirtyMap[rid] ? 'bg-amber-50/80' : (chk ? 'bg-blue-50/50' : 'hover:bg-zinc-50');
                     const mOpts = allModes.map(m => `<option value="${esc(m)}" ${m===cur.ng_mode?'selected':''}>${esc(m)}</option>`).join('');
@@ -1130,7 +1112,6 @@
                         <td class="p-1 text-right"><button type="button" onclick="app.deleteNg('${rid}')" class="btn btn-soft-red py-1 px-2">✕</button></td>
                     </tr>`;
                 }
-
                 const ti = getWeekInfo(r.recorded_date);
                 const pills = params.map(p => `<span class="inline-block ${p.type==='text'?'bg-amber-50 text-amber-900 border-amber-200':'bg-zinc-100 text-zinc-800 border-zinc-200'} border px-1.5 py-0.5 rounded text-xs mr-1 mb-0.5">${esc(p.label)}: <b>${esc(v[p.label]??'-')}</b></span>`).join('')
                     + (v._total_output ? `<span class="inline-block bg-emerald-50 text-emerald-800 border border-emerald-200 px-1.5 py-0.5 rounded text-xs">Out: <b>${v._total_output}</b></span>` : '');
@@ -1147,14 +1128,13 @@
                     </td>
                 </tr>`;
             }).join('');
-
             updateSelectionUI(); updateInlineUI();
         }
 
         function updateDashboard() {
             const params = getParams(state.curProj), recs = state.filtered, acts = state.filteredActions;
             const numP = params.filter(p => p.type === 'number'), priP = ($('trendParamSelect').value !== '__ALL__' && $('trendParamSelect').value) || numP[0]?.label;
-
+            // Compute Action Impacts
             acts.forEach(a => {
                 const stamp = `${a.date} ${a.time}`, bR = recs.filter(r => `${r.recorded_date} ${r.recorded_time}` < stamp), aR = recs.filter(r => `${r.recorded_date} ${r.recorded_time}` >= stamp);
                 const bO = calcOutputMetrics(bR, acts.filter(x => `${x.date} ${x.time}` < stamp)), aO = calcOutputMetrics(aR, acts.filter(x => `${x.date} ${x.time}` >= stamp));
@@ -1164,7 +1144,7 @@
                 a.impactHtml = `${pLine}<div>🎯 <b>NG Rate:</b> ${bTxt} → <b>${aTxt}</b></div>`;
                 a.impactSummary = `NG Rate: ${bTxt} → ${aTxt}`;
             });
-
+            // Render Actions
             $('actionCountBadge').textContent = `${acts.length} Actions`;
             $('actionHistoryContainer').innerHTML = acts.length ? acts.map(a => {
                 const ok = a.status === 'Completed';
@@ -1182,7 +1162,7 @@
                     </div>
                 </div>`;
             }).join('') : '<div class="p-5 text-center text-xs text-zinc-400">No actions recorded in this range.</div>';
-
+            // KPIs & Insights
             $('statTotalNg').textContent = recs.length;
             if (!recs.length) {
                 $('statDateSpan').textContent = 'No records in range'; $('statDefectPct').textContent = '-'; $('statTopMode').textContent = '-'; $('statTopModePct').textContent = '-';
@@ -1193,25 +1173,26 @@
             $('statDefectPct').textContent = om.defectRatePct !== null ? `${om.defectRatePct.toFixed(2)}%` : 'N/A';
             $('statTotalOutputDesc').textContent = om.defectRatePct !== null ? `${recs.length} NGs / ${om.totalOutput} Output` : 'Add Total Output for exact %';
             $('statDateSpan').textContent = `${getWeekInfo(recs[0].recorded_date).dayAxisLabel} → ${getWeekInfo(recs.at(-1).recorded_date).dayAxisLabel}`;
-
             const mc = {}; recs.forEach(r => mc[r.ng_mode] = (mc[r.ng_mode]||0) + 1);
             state.modeCounts = mc;
             const topM = Object.keys(mc).sort((a,b) => mc[b] - mc[a])[0];
             $('statTopMode').textContent = `${topM} (${mc[topM]})`;
             $('statTopModePct').textContent = `${((mc[topM]/recs.length)*100).toFixed(1)}% of total NGs`;
-
             const insights = [`<b>Top Priority:</b> <b>${esc(topM)}</b> causes <b>${((mc[topM]/recs.length)*100).toFixed(0)}%</b> of defects.${om.defectRatePct!==null?` Overall NG Rate: <b>${om.defectRatePct.toFixed(2)}%</b>.`:''}`];
             if (acts.length) { const la = acts.at(-1); insights.push(`<b>Latest Action (#${la.num} ${esc(la.title)}):</b> ${la.impactSummary}`); }
             $('insightList').innerHTML = insights.map(i => `<li>${i}</li>`).join('');
-
             renderCharts(); renderTables(params, recs, mc);
         }
 
         function applyFilters() {
             if (!state.curProj) return;
-            const mf = $('dashboardModeFilter').value, fD = $('dashboardFromDate').value, tD = $('dashboardToDate').value;
+            const fD = $('dashboardFromDate').value, tD = $('dashboardToDate').value;
             $('btnClearDateRange').classList.toggle('hidden', !fD && !tD);
-            state.filtered = state.rawRecs.filter(r => (mf === 'all' || r.ng_mode === mf) && (!fD || r.recorded_date >= fD) && (!tD || r.recorded_date <= tD));
+            state.filtered = state.rawRecs.filter(r =>
+                state.selectedModes.has(r.ng_mode) &&
+                (!fD || r.recorded_date >= fD) &&
+                (!tD || r.recorded_date <= tD)
+            );
             state.filteredActions = state.actions.filter(a => (!fD || a.date >= fD) && (!tD || a.date <= tD));
             const vis = new Set(state.filtered.map(r => String(r.id)));
             for (const id of [...state.selectedIds]) if (!vis.has(id)) state.selectedIds.delete(id);
@@ -1222,10 +1203,10 @@
             if (!sb) return;
             state.curProj = state.projects.find(p => String(p.id) === String(pid));
             if (!state.curProj) return;
-            state.selectedIds.clear(); state.dirtyMap = {}; state.lastIdx = -1; state.soloNgMode = 'all';
+            try { localStorage.setItem(CFG.LAST_PROJ_KEY, String(pid)); } catch {}
+            state.selectedIds.clear(); state.dirtyMap = {}; state.lastIdx = -1;
             await ensureChartJS();
 
-            $('dashboardModeFilter').innerHTML = '<option value="all">All NG Modes</option>' + (state.curProj.ng_modes || []).map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
             const numP = getParams(state.curProj).filter(p => p.type === 'number');
             $('trendParamSelect').innerHTML = '<option value="__ALL__">All Number Parameters</option>' + numP.map(p => `<option value="${esc(p.label)}">Focus: ${esc(p.label)}</option>`).join('');
             const opts = numP.map(p => `<option value="${esc(p.label)}">${esc(p.label)}</option>`).join('');
@@ -1234,7 +1215,6 @@
 
             const { data, error } = await sb.from('ng_records').select('*').eq('project_id', pid).order('recorded_date').order('recorded_time');
             if (error) return showAlert('Load error: ' + error.message, 'error');
-
             state.rawRecs = []; state.actions = [];
             (data || []).forEach(r => {
                 const pv = r.parameter_values || {};
@@ -1244,15 +1224,48 @@
                 } else state.rawRecs.push(r);
             });
             state.actions.forEach((a, i) => a.num = i + 1);
+
+            // Build complete list of NG Modes (from project config + any existing records)
+            state.allModes = [...new Set([...(state.curProj.ng_modes || []), ...state.rawRecs.map(r => r.ng_mode).filter(Boolean)])];
+
+            // Restore saved preferences for this project (if any)
+            const prefs = getProjPrefs(pid);
+            if (prefs) {
+                if (Array.isArray(prefs.selectedModes)) {
+                    const valid = prefs.selectedModes.filter(m => state.allModes.includes(m));
+                    state.selectedModes = new Set(valid);
+                } else {
+                    state.selectedModes = new Set(state.allModes);
+                }
+                $('dashboardDateFilter').value = prefs.dateFilter || 'all';
+                $('dashboardFromDate').value = prefs.fromDate || '';
+                $('dashboardToDate').value = prefs.toDate || '';
+                if (prefs.ngGroup) $('ngGroupSelect').value = prefs.ngGroup;
+                if (typeof prefs.toggleNgRateOverlay === 'boolean') $('toggleNgRateOverlay').checked = prefs.toggleNgRateOverlay;
+                if (prefs.trendGroup) $('trendGroupSelect').value = prefs.trendGroup;
+                if (prefs.trendParam && [...$('trendParamSelect').options].some(o => o.value === prefs.trendParam)) $('trendParamSelect').value = prefs.trendParam;
+                $('inputLSL').value = prefs.inputLSL ?? '';
+                $('inputUSL').value = prefs.inputUSL ?? '';
+                if (prefs.scatterX && [...$('scatterXSelect').options].some(o => o.value === prefs.scatterX)) $('scatterXSelect').value = prefs.scatterX;
+                if (prefs.scatterY && [...$('scatterYSelect').options].some(o => o.value === prefs.scatterY)) $('scatterYSelect').value = prefs.scatterY;
+            } else {
+                state.selectedModes = new Set(state.allModes);
+                $('dashboardDateFilter').value = 'all';
+                $('dashboardFromDate').value = '';
+                $('dashboardToDate').value = '';
+                $('ngGroupSelect').value = 'weekly';
+                $('toggleNgRateOverlay').checked = true;
+                $('trendGroupSelect').value = 'raw';
+                $('inputLSL').value = '';
+                $('inputUSL').value = '';
+            }
+
+            renderModeDropdown();
             applyFilters();
         }
 
         // ================= APP CONTROLLER =================
         window.app = {
-            setSoloNgMode(mode) {
-                state.soloNgMode = state.soloNgMode === mode && mode !== 'all' ? 'all' : mode;
-                renderCharts();
-            },
             switchTab(tab) {
                 ['operator','dashboard','admin'].forEach(k => {
                     $(`section${k[0].toUpperCase()+k.slice(1)}`).classList.toggle('hidden', k !== tab);
@@ -1262,10 +1275,18 @@
                 if (tab !== 'admin') this.lockAdmin();
                 this.refreshProjects(tab === 'dashboard');
             },
+            toggleModeDropdown() { $('modeDropdownMenu').classList.toggle('hidden'); },
+            toggleSingleMode(mode, checked) {
+                checked ? state.selectedModes.add(mode) : state.selectedModes.delete(mode);
+                renderModeDropdown(); saveDashPrefs(); applyFilters();
+            },
+            setAllModes(selectAll) {
+                state.selectedModes = selectAll ? new Set(state.allModes) : new Set();
+                renderModeDropdown(); saveDashPrefs(); applyFilters();
+            },
             toggleExcelBox(slot) { mountExcelBox(state.excelSlot === slot ? '' : slot); },
             closeExcelBox() { mountExcelBox(''); },
             toggleParamType(i) { const b = $(`adminParamTypeBtn${i}`); setParamBtn(b, b.dataset.type === 'number' ? 'text' : 'number'); },
-
             verifyAdmin() {
                 if ($('adminPassword').value === CFG.ADMIN_PASS) {
                     $('adminPassword').value = ''; $('adminLoginBox').classList.add('hidden'); $('adminContentWrap').classList.remove('hidden'); $('btnLockAdmin').classList.remove('hidden');
@@ -1308,16 +1329,17 @@
                 if (error) return showAlert('Database error: ' + error.message, 'error');
                 state.projects = (data || []).filter(p => p.is_active !== false);
                 const pOp = $('projectSelect').value, pDash = $('dashboardProjectSelect').value;
+                const savedDash = (() => { try { return localStorage.getItem(CFG.LAST_PROJ_KEY) || ''; } catch { return ''; } })();
                 const opts = state.projects.map(p => `<option value="${p.id}">${esc(p.project_title || `Project #${p.id}`)}</option>`).join('');
                 $('projectSelect').innerHTML = '<option value="">-- Select Machine / Project --</option>' + opts;
                 $('dashboardProjectSelect').innerHTML = '<option value="">-- Select Project --</option>' + opts;
                 renderAdminProjectsList();
                 if (pOp && state.projects.some(p => String(p.id) === String(pOp))) { $('projectSelect').value = pOp; renderOpFields(pOp, true); } else renderOpFields('', false);
                 if (pDash && state.projects.some(p => String(p.id) === String(pDash))) $('dashboardProjectSelect').value = pDash;
+                else if (savedDash && state.projects.some(p => String(p.id) === String(savedDash))) $('dashboardProjectSelect').value = savedDash;
                 else if (state.projects.length) $('dashboardProjectSelect').value = state.projects[0].id;
                 if (loadDash && $('dashboardProjectSelect').value) loadDashboard($('dashboardProjectSelect').value);
             },
-
             // Actions
             openNewAction() { this.cancelEditAction(false); $('actionModalBox').classList.remove('hidden'); },
             removeExistingReport() { state.rmReport = true; $('existingReportWrap').classList.add('hidden'); },
@@ -1382,7 +1404,7 @@
                 }
                 $('reportViewerModal').classList.remove('hidden');
             },
-
+            // Unified Single & Bulk Edit Modal
             openNgModal(rid) {
                 if (!state.curProj) return;
                 const isBulk = !rid;
@@ -1390,7 +1412,6 @@
                 state.modalNgId = rid || null;
                 const rec = isBulk ? null : state.rawRecs.find(x => String(x.id) === String(rid));
                 const v = rec?.parameter_values || {};
-
                 $('ngModalTitle').textContent = isBulk ? `✏️ Bulk Edit / Rewrite (${state.selectedIds.size} Rekod)` : '✏️ Edit NG Record';
                 $('ngModalSub').textContent = isBulk ? 'Isi hanya ruangan yang mahu diubah. Ruangan kosong akan kekal nilai asal.' : '';
                 $('mNgDate').value = rec ? rec.recorded_date : '';
@@ -1398,11 +1419,9 @@
                 $('mNgOperator').value = rec ? rec.operator_name : ''; $('mNgOperator').placeholder = isBulk ? '-- Kekalkan asal --' : '';
                 $('mNgTotalOutput').value = rec ? (v._total_output ?? '') : ''; $('mNgTotalOutput').placeholder = isBulk ? '-- Kekalkan asal --' : '';
                 $('mNgRemarks').value = rec ? (rec.remarks || '') : ''; $('mNgRemarks').placeholder = isBulk ? '-- Kekalkan asal --' : '';
-
                 const modes = [...new Set([...(state.curProj.ng_modes || []), ...(rec ? [rec.ng_mode] : [])])];
                 $('mNgMode').innerHTML = (isBulk ? '<option value="">-- Kekalkan asal --</option>' : '') + modes.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
                 if (rec) $('mNgMode').value = rec.ng_mode;
-
                 $('mNgDynamicParams').innerHTML = getParams(state.curProj).map(p => `<div>
                     <label class="lbl">${esc(p.label)}</label>
                     <input type="${p.type==='text'?'text':'number'}" ${p.type==='text'?'':'step="any"'} data-lbl="${esc(p.label)}" data-type="${p.type}" value="${esc(rec ? v[p.label] ?? '' : '')}" placeholder="${isBulk ? '-- Kekalkan asal --' : ''}" ${isBulk ? '' : 'required'} class="m-ng-param inp">
@@ -1410,7 +1429,7 @@
                 $('ngEditModal').classList.remove('hidden');
             },
             closeNgModal() { state.modalNgId = null; $('ngEditModal').classList.add('hidden'); },
-
+            // Selection (with Shift+Click range), Find & Replace, Inline Spreadsheet Edit
             clickRowChk(e, rid, idx) {
                 const rev = [...state.filtered].reverse(), checked = e.target.checked;
                 if (e.shiftKey && state.lastIdx !== -1) {
@@ -1443,7 +1462,6 @@
                 if (!state.filtered.length) return showAlert('Tiada rekod dalam tapisan semasa.', 'error');
                 const col = $('frColumnSelect').value, findVal = $('frFindInput').value.trim(), repVal = $('frReplaceInput').value.trim();
                 if (findVal === '' && repVal === '') return showAlert('Masukkan nilai pada Find atau Replace.', 'error');
-
                 const matches = state.filtered.filter(r => {
                     const v = r.parameter_values || {};
                     let cur = col.startsWith('param:') ? v[col.slice(6)] : col === '_total_output' ? v._total_output : r[col];
@@ -1451,7 +1469,6 @@
                 });
                 if (!matches.length) return showAlert(`Tiada baris sepadan dengan "${findVal || '(kosong)'}" dijumpai dalam tapisan semasa.`, 'error');
                 if (!confirm(`Ganti "${findVal || '(kosong)'}" ➔ "${repVal || '(kosong)'}" pada ${matches.length} rekod?`)) return;
-
                 try {
                     const pDefs = Object.fromEntries(getParams(state.curProj).map(p => [p.label, p.type]));
                     await batchRun(matches, r => {
@@ -1523,15 +1540,13 @@
             if (df === 'all') { $('dashboardFromDate').value = ''; $('dashboardToDate').value = ''; }
             else if (df === 'today') { $('dashboardFromDate').value = today; $('dashboardToDate').value = today; }
             else if (df === '7days' || df === '30days') { const s = new Date(now); s.setDate(s.getDate() - (df==='7days'?6:29)); $('dashboardFromDate').value = toYMD(s); $('dashboardToDate').value = today; }
-            applyFilters();
+            saveDashPrefs(); applyFilters();
         };
-        $('dashboardFromDate').onchange = () => { $('dashboardDateFilter').value = 'custom'; applyFilters(); };
-        $('dashboardToDate').onchange = () => { $('dashboardDateFilter').value = 'custom'; applyFilters(); };
-        $('btnClearDateRange').onclick = () => { $('dashboardDateFilter').value = 'all'; $('dashboardFromDate').value = ''; $('dashboardToDate').value = ''; applyFilters(); };
-        $('dashboardModeFilter').onchange = applyFilters;
-        ['ngGroupSelect','toggleNgRateOverlay','trendGroupSelect','trendParamSelect','scatterXSelect','scatterYSelect'].forEach(id => $(id).onchange = () => { if (id === 'trendParamSelect') updateDashboard(); else renderCharts(); });
-        ['inputLSL','inputUSL'].forEach(id => $(id).oninput = renderCharts);
-
+        $('dashboardFromDate').onchange = () => { $('dashboardDateFilter').value = 'custom'; saveDashPrefs(); applyFilters(); };
+        $('dashboardToDate').onchange = () => { $('dashboardDateFilter').value = 'custom'; saveDashPrefs(); applyFilters(); };
+        $('btnClearDateRange').onclick = () => { $('dashboardDateFilter').value = 'all'; $('dashboardFromDate').value = ''; $('dashboardToDate').value = ''; saveDashPrefs(); applyFilters(); };
+        ['ngGroupSelect','toggleNgRateOverlay','trendGroupSelect','trendParamSelect','scatterXSelect','scatterYSelect'].forEach(id => $(id).onchange = () => { saveDashPrefs(); if (id === 'trendParamSelect') updateDashboard(); else renderCharts(); });
+        ['inputLSL','inputUSL'].forEach(id => $(id).oninput = () => { saveDashPrefs(); renderCharts(); });
         $('adminLineSelect').onchange = function() { onAdminLineChange(this.value); };
         $('adminProcessSelect').onchange = function() { const cat = this.selectedOptions?.[0]?.dataset?.cat; if (cat) { $('adminCategorySelect').value = cat; $('adminCatAutoBadge').classList.remove('hidden'); } };
         ['adminFilterLine','adminFilterProcess','adminFilterCategory'].forEach(id => $(id).onchange = renderAdminProjectsList);
@@ -1590,6 +1605,7 @@
             } catch (err) { showAlert(err.message, 'error'); } finally { btn.disabled = false; btn.textContent = 'Pin Action'; }
         };
 
+        // Unified Single & Bulk Edit Submit
         $('ngEditForm').onsubmit = async e => {
             e.preventDefault();
             const isBulk = !state.modalNgId, btn = $('mNgSaveBtn');
@@ -1618,6 +1634,7 @@
             finally { btn.disabled = false; btn.textContent = '💾 Save Changes'; }
         };
 
+        // Export Real Excel (.xlsx) with Record_ID for Seamless Round-Trip Editing
         $('btnExportExcel').onclick = async () => {
             if (!state.curProj || !state.filtered.length) return showAlert('Tiada data untuk dieksport!', 'error');
             await ensureXLSX();
@@ -1638,4 +1655,3 @@
     </script>
 </body>
 </html>
-```[cite: 3]
