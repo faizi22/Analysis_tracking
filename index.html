@@ -378,7 +378,7 @@
 
         <!-- ================= SECTION 3: MONITORING (YC DAILY MONITORING) ================= -->
         <section id="sectionMonitoring" class="hidden space-y-4">
-            <!-- Dark Header Bar (Inspired by Capture.PNG) -->
+            <!-- Dark Header Bar -->
             <div class="bg-zinc-900 text-white rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 shadow">
                 <div class="flex items-center gap-3">
                     <span class="px-2.5 py-1 rounded bg-yellow-400 text-zinc-950 font-extrabold text-xs tracking-wider">PE</span>
@@ -522,7 +522,7 @@
             <div class="flex items-start justify-between gap-2">
                 <div>
                     <h2 class="text-xs font-bold uppercase text-emerald-950">📊 Import / Sync Excel (Template atau YC Raw Data)</h2>
-                    <p class="text-[11px] text-emerald-700">Menyokong fail database <b>YC.xlsx</b> (auto-padan Shift Date, Key-in Time, NG Content, Operator Name & kolum Param1–15).</p>
+                    <p class="text-[11px] text-emerald-700">Menyokong fail database <b>YC.xlsx</b> (auto-cari sheet <b>Raw_Data</b> & padan Shift Date, Key-in Time, NG Content, Operator Name & kolum Param1–15).</p>
                 </div>
                 <button type="button" onclick="app.closeExcelBox()" class="text-xs font-bold text-emerald-800 hover:text-black">✕</button>
             </div>
@@ -817,8 +817,22 @@
             }
         }
 
-        // ================= EXCEL IMPORT / SMART SYNC (SUPPORTS YC.xlsx) =================
+        // ================= EXCEL IMPORT / SMART SYNC (SUPPORTS YC.xlsx MULTI-SHEET) =================
         const normKey = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+        function pickDataSheet(wb) {
+            const byName = wb.SheetNames.find(n => /raw.?data|ng.?data|ng.?logs/i.test(n));
+            if (byName) return { name: byName, rows: XLSX.utils.sheet_to_json(wb.Sheets[byName], { defval: '' }) };
+            for (const name of wb.SheetNames) {
+                const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { defval: '' });
+                if (rows.length && Object.keys(rows[0]).some(h => /ngcontent|ngmode|shiftdate/i.test(normKey(h)))) {
+                    return { name, rows };
+                }
+            }
+            const first = wb.SheetNames[0];
+            return { name: first, rows: XLSX.utils.sheet_to_json(wb.Sheets[first], { defval: '' }) };
+        }
+
         function parseExcelDate(val) {
             const fb = $('recordedDate').value;
             if (val == null || String(val).trim() === '') return fb;
@@ -869,8 +883,8 @@
                 reader.onload = evt => {
                     try {
                         const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array' });
-                        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
-                        if (!rows.length) return showAlert('Fail Excel kosong.', 'error');
+                        const { name: sheetName, rows } = pickDataSheet(wb);
+                        if (!rows.length) return showAlert(`Sheet "${sheetName}" kosong.`, 'error');
                         const headers = Object.keys(rows[0]), lookup = {};
                         headers.forEach(h => lookup[normKey(h)] = h);
                         const findCol = aliases => aliases.map(a => lookup[normKey(a)]).find(Boolean) || null;
@@ -930,10 +944,10 @@
                             });
                         });
                         state.excelNewModes = [...newModes];
-                        if (!state.excelRows.length) return showAlert(`Tiada baris sah dijumpai${skippedByFilter ? ` (${skippedByFilter} baris ditapis keluar kerana tidak sepadan Line/Process projek ini)` : ''}.`, 'error');
+                        if (!state.excelRows.length) return showAlert(`Tiada baris sah dijumpai dalam sheet "${sheetName}"${skippedByFilter ? ` (${skippedByFilter} baris ditapis keluar kerana tidak sepadan Line/Process projek ini)` : ''}.`, 'error');
                         const syncCount = state.excelRows.filter(x => x._id).length;
                         const newCount = state.excelRows.length - syncCount;
-                        $('excelSummaryText').textContent = `✅ ${state.excelRows.length} baris sedia (${syncCount ? `${syncCount} kemas kini ID, ` : ''}${newCount} rekod baharu)${skippedByFilter ? ` • ${skippedByFilter} baris Line/Process lain ditapis` : ''} → "${proj.project_title}"`;
+                        $('excelSummaryText').textContent = `✅ ${state.excelRows.length} baris sedia [Sheet: ${sheetName}] (${syncCount ? `${syncCount} kemas kini ID, ` : ''}${newCount} rekod baharu)${skippedByFilter ? ` • ${skippedByFilter} baris Line/Process lain ditapis` : ''} → "${proj.project_title}"`;
                         $('excelMatchedCols').textContent = `Param dipadankan (${matched.length}/${params.length}): ${matched.map(m => m.p.label).join(', ') || 'Tiada (akan diisi 0/kosong untuk ditambah kemudian)'}`;
                         $('excelSampleList').innerHTML = state.excelRows.slice(0, 3).map((x, i) => `<div><b>#${i+1}${x._id ? ` [ID:${x._id}]` : ''}:</b> ${x.recorded_date} ${x.recorded_time} • <b>${esc(x.ng_mode)}</b> • ${esc(x.operator_name)}</div>`).join('');
                         $('excelPreviewBox').classList.remove('hidden');
@@ -1451,6 +1465,7 @@
                 const w = getWeekInfo(dStr).cwNum;
                 return (!fCW || w >= fCW) && (!tCW || w <= tCW);
             };
+
             state.filtered = state.rawRecs.filter(r =>
                 state.selectedModes.has(r.ng_mode) &&
                 (!fD || r.recorded_date >= fD) &&
@@ -1843,7 +1858,7 @@
         $('adminProcessSelect').onchange = function() { const cat = this.selectedOptions?.[0]?.dataset?.cat; if (cat) { $('adminCategorySelect').value = cat; $('adminCatAutoBadge').classList.remove('hidden'); } };
         ['adminFilterLine','adminFilterProcess','adminFilterCategory'].forEach(id => $(id).onchange = renderAdminProjectsList);
 
-        // Monitoring Tab File Upload (YC.xlsx / CSV)
+        // Monitoring Tab File Upload (YC.xlsx / CSV — Auto-Detects Raw_Data Sheet)
         $('monFileInput').onchange = async e => {
             const file = e.target.files?.[0]; if (!file) return;
             $('monDataStatus').textContent = '⏳ Membaca fail database YC...';
@@ -1852,13 +1867,13 @@
             reader.onload = evt => {
                 try {
                     const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array' });
-                    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
-                    if (!rows.length) return showAlert('Fail kosong.', 'error');
+                    const { name: sheetName, rows } = pickDataSheet(wb);
+                    if (!rows.length) return showAlert(`Sheet "${sheetName}" kosong.`, 'error');
                     const headers = Object.keys(rows[0]), lookup = {};
                     headers.forEach(h => lookup[normKey(h)] = h);
                     const findCol = aliases => aliases.map(a => lookup[normKey(a)]).find(Boolean) || null;
                     const cDate = findCol(['Shift Date', 'Date', 'Key-in Date']), cLine = findCol(['Line']), cProc = findCol(['Process']);
-                    const cNg = findCol(['NG Content', 'NG_Mode', 'Defect']), cCw = findCol(['CW']), cCat = findCol(['CATEGORY', 'Category']);
+                    const cNg = findCol(['NG Content', 'NG_Mode', 'Defect', 'NG Category']), cCw = findCol(['CW']), cCat = findCol(['CATEGORY', 'Category']);
 
                     state.monData = [];
                     rows.forEach(r => {
@@ -1872,7 +1887,7 @@
                         state.monData.push({ date: d, line, proc, ng, cw, cat });
                     });
                     Object.values(state.monSel).forEach(s => s.clear());
-                    $('monDataStatus').textContent = `✅ ${state.monData.length.toLocaleString()} rekod dimuatkan daripada "${file.name}"`;
+                    $('monDataStatus').textContent = `✅ ${state.monData.length.toLocaleString()} rekod dimuatkan daripada "${file.name}" [Sheet: ${sheetName}]`;
                     renderMonitoringSlicers(); renderMonitoringChart();
                 } catch (err) { showAlert('Ralat fail Monitoring: ' + err.message, 'error'); }
             };
