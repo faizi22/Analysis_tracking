@@ -522,7 +522,7 @@
             <div class="flex items-start justify-between gap-2">
                 <div>
                     <h2 class="text-xs font-bold uppercase text-emerald-950">📊 Import / Sync Excel (Template atau YC Raw Data)</h2>
-                    <p class="text-[11px] text-emerald-700">Menyokong fail database <b>YC.xlsx</b> (auto-cari sheet <b>Raw_Data</b> & padan Shift Date, Key-in Time, NG Content, Operator Name & kolum Param1–15).</p>
+                    <p class="text-[11px] text-emerald-700">Menyokong fail database <b>YC.xlsx</b> (auto-cari sheet <b>Raw Data</b> & baris header sebenar, padan Shift Date, Key-in Time, NG Content, Operator Name & kolum Param1–15).</p>
                 </div>
                 <button type="button" onclick="app.closeExcelBox()" class="text-xs font-bold text-emerald-800 hover:text-black">✕</button>
             </div>
@@ -817,20 +817,63 @@
             }
         }
 
-        // ================= EXCEL IMPORT / SMART SYNC (SUPPORTS YC.xlsx MULTI-SHEET) =================
+        // ================= EXCEL IMPORT / SMART SYNC (AUTO-DETECT SHEET & HEADER ROW) =================
         const normKey = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
+        function findHeaderRowInSheet(ws) {
+            if (!ws || !ws['!ref']) return { hdrIdx: 0, score: 0, startRow: 0 };
+            const range = XLSX.utils.decode_range(ws['!ref']);
+            const maxR = Math.min(range.e.r, range.s.r + 30);
+            const preview = XLSX.utils.sheet_to_json(ws, {
+                header: 1, defval: '',
+                range: { s: { r: range.s.r, c: range.s.c }, e: { r: maxR, c: range.e.c } }
+            });
+            let bestScore = -1, bestIdx = 0;
+            preview.forEach((row, i) => {
+                if (!Array.isArray(row)) return;
+                const keys = row.map(c => normKey(c)).filter(Boolean);
+                let sc = 0;
+                if (keys.some(k => /^(ngcontent|ngmode|defect|defectmode|ngcategory|ng)$/.test(k))) sc += 5;
+                if (keys.some(k => /^(shiftdate|date|recordeddate|keyindate|tarikh)$/.test(k))) sc += 4;
+                if (keys.some(k => /^(process|line|ycno|operatorname|operator)$/.test(k))) sc += 3;
+                if (sc > bestScore) { bestScore = sc; bestIdx = i; }
+            });
+            return { hdrIdx: bestIdx, score: bestScore, startRow: range.s.r };
+        }
+
         function pickDataSheet(wb) {
-            const byName = wb.SheetNames.find(n => /raw.?data|ng.?data|ng.?logs/i.test(n));
-            if (byName) return { name: byName, rows: XLSX.utils.sheet_to_json(wb.Sheets[byName], { defval: '' }) };
+            let best = null;
             for (const name of wb.SheetNames) {
-                const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { defval: '' });
-                if (rows.length && Object.keys(rows[0]).some(h => /ngcontent|ngmode|shiftdate/i.test(normKey(h)))) {
-                    return { name, rows };
+                const ws = wb.Sheets[name];
+                const info = findHeaderRowInSheet(ws);
+                const nameBonus = /raw.?data|ng.?data|ng.?logs/i.test(name) ? 3 : 0;
+                const totalScore = info.score + nameBonus;
+                if (!best || totalScore > best.totalScore) {
+                    best = { name, ws, ...info, totalScore };
                 }
             }
-            const first = wb.SheetNames[0];
-            return { name: first, rows: XLSX.utils.sheet_to_json(wb.Sheets[first], { defval: '' }) };
+            if (!best || !best.ws || !best.ws['!ref']) return { name: wb.SheetNames[0], rows: [], headerRowNum: 1 };
+
+            const matrix = XLSX.utils.sheet_to_json(best.ws, {
+                header: 1, defval: '', range: best.startRow + best.hdrIdx
+            });
+            if (!matrix.length) return { name: best.name, rows: [], headerRowNum: best.startRow + best.hdrIdx + 1 };
+
+            const seen = {};
+            const headers = (matrix[0] || []).map((h, idx) => {
+                const base = String(h ?? '').trim() || `__COL_${idx}`;
+                if (!seen[base]) { seen[base] = 1; return base; }
+                return `${base}_${++seen[base]}`;
+            });
+            const rows = [];
+            for (let r = 1; r < matrix.length; r++) {
+                const line = matrix[r];
+                if (!Array.isArray(line) || !line.some(c => c !== '' && c !== null && c !== undefined)) continue;
+                const obj = {};
+                for (let c = 0; c < headers.length; c++) obj[headers[c]] = line[c] ?? '';
+                rows.push(obj);
+            }
+            return { name: best.name, rows, headerRowNum: best.startRow + best.hdrIdx + 1 };
         }
 
         function parseExcelDate(val) {
@@ -883,7 +926,7 @@
                 reader.onload = evt => {
                     try {
                         const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array' });
-                        const { name: sheetName, rows } = pickDataSheet(wb);
+                        const { name: sheetName, rows, headerRowNum } = pickDataSheet(wb);
                         if (!rows.length) return showAlert(`Sheet "${sheetName}" kosong.`, 'error');
                         const headers = Object.keys(rows[0]), lookup = {};
                         headers.forEach(h => lookup[normKey(h)] = h);
@@ -893,7 +936,7 @@
                         const cDate = findCol(['Shift Date', 'Date', 'Recorded_Date', 'Key-in Date', 'Tarikh']);
                         const cTime = findCol(['Key-in Time', 'Time', 'Recorded_Time', 'Masa']);
                         const cOp = findCol(['Operator Name', 'Operator', 'Operator_Name', 'Operator_ID', 'OP', 'PIC']);
-                        const cMode = findCol(['NG Content', 'NG_Mode', 'NG', 'Defect', 'Defect_Mode', 'Mode']);
+                        const cMode = findCol(['NG Content', 'NG_Mode', 'NG Mode', 'NG', 'Defect', 'Defect_Mode', 'Mode']);
                         const cTo = findCol(['Total_Output', 'Total_Output_Units', 'Output']);
                         const cRem = findCol(['Remarks', 'Remark', 'Data Comment', 'Cause', 'Catatan', 'Notes']);
                         const cLine = findCol(['Line']);
@@ -944,10 +987,10 @@
                             });
                         });
                         state.excelNewModes = [...newModes];
-                        if (!state.excelRows.length) return showAlert(`Tiada baris sah dijumpai dalam sheet "${sheetName}"${skippedByFilter ? ` (${skippedByFilter} baris ditapis keluar kerana tidak sepadan Line/Process projek ini)` : ''}.`, 'error');
+                        if (!state.excelRows.length) return showAlert(`Tiada baris sah dijumpai dalam sheet "${sheetName}" (Baris ${headerRowNum})${skippedByFilter ? ` (${skippedByFilter} baris ditapis keluar kerana tidak sepadan Line/Process projek ini)` : ''}.`, 'error');
                         const syncCount = state.excelRows.filter(x => x._id).length;
                         const newCount = state.excelRows.length - syncCount;
-                        $('excelSummaryText').textContent = `✅ ${state.excelRows.length} baris sedia [Sheet: ${sheetName}] (${syncCount ? `${syncCount} kemas kini ID, ` : ''}${newCount} rekod baharu)${skippedByFilter ? ` • ${skippedByFilter} baris Line/Process lain ditapis` : ''} → "${proj.project_title}"`;
+                        $('excelSummaryText').textContent = `✅ ${state.excelRows.length} baris sedia [Sheet: ${sheetName} • Baris ${headerRowNum}] (${syncCount ? `${syncCount} kemas kini ID, ` : ''}${newCount} rekod baharu)${skippedByFilter ? ` • ${skippedByFilter} baris Line/Process lain ditapis` : ''} → "${proj.project_title}"`;
                         $('excelMatchedCols').textContent = `Param dipadankan (${matched.length}/${params.length}): ${matched.map(m => m.p.label).join(', ') || 'Tiada (akan diisi 0/kosong untuk ditambah kemudian)'}`;
                         $('excelSampleList').innerHTML = state.excelRows.slice(0, 3).map((x, i) => `<div><b>#${i+1}${x._id ? ` [ID:${x._id}]` : ''}:</b> ${x.recorded_date} ${x.recorded_time} • <b>${esc(x.ng_mode)}</b> • ${esc(x.operator_name)}</div>`).join('');
                         $('excelPreviewBox').classList.remove('hidden');
@@ -1858,7 +1901,7 @@
         $('adminProcessSelect').onchange = function() { const cat = this.selectedOptions?.[0]?.dataset?.cat; if (cat) { $('adminCategorySelect').value = cat; $('adminCatAutoBadge').classList.remove('hidden'); } };
         ['adminFilterLine','adminFilterProcess','adminFilterCategory'].forEach(id => $(id).onchange = renderAdminProjectsList);
 
-        // Monitoring Tab File Upload (YC.xlsx / CSV — Auto-Detects Raw_Data Sheet)
+        // Monitoring Tab File Upload (YC.xlsx / CSV — Auto-Detects Raw Data Sheet & Header Row)
         $('monFileInput').onchange = async e => {
             const file = e.target.files?.[0]; if (!file) return;
             $('monDataStatus').textContent = '⏳ Membaca fail database YC...';
@@ -1867,13 +1910,22 @@
             reader.onload = evt => {
                 try {
                     const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array' });
-                    const { name: sheetName, rows } = pickDataSheet(wb);
+                    const { name: sheetName, rows, headerRowNum } = pickDataSheet(wb);
                     if (!rows.length) return showAlert(`Sheet "${sheetName}" kosong.`, 'error');
                     const headers = Object.keys(rows[0]), lookup = {};
                     headers.forEach(h => lookup[normKey(h)] = h);
                     const findCol = aliases => aliases.map(a => lookup[normKey(a)]).find(Boolean) || null;
-                    const cDate = findCol(['Shift Date', 'Date', 'Key-in Date']), cLine = findCol(['Line']), cProc = findCol(['Process']);
-                    const cNg = findCol(['NG Content', 'NG_Mode', 'Defect', 'NG Category']), cCw = findCol(['CW']), cCat = findCol(['CATEGORY', 'Category']);
+                    const cDate = findCol(['Shift Date', 'Date', 'Key-in Date', 'Recorded_Date', 'Tarikh']);
+                    const cLine = findCol(['Line']);
+                    const cProc = findCol(['Process', 'NG Category']);
+                    const cNg = findCol(['NG Content', 'NG_Mode', 'NG Mode', 'Defect', 'Defect_Mode', 'NG Category']);
+                    const cCw = findCol(['CW', 'Week']);
+                    const cCat = findCol(['CATEGORY', 'Category', 'Type']);
+
+                    if (!cNg) {
+                        $('monDataStatus').textContent = `❌ Kolum "NG Content" tidak dijumpai di Sheet "${sheetName}" (Baris ${headerRowNum}).`;
+                        return showAlert(`Kolum NG tidak dijumpai. Kolum dikesan: ${headers.slice(0, 10).join(', ')}`, 'error');
+                    }
 
                     state.monData = [];
                     rows.forEach(r => {
@@ -1887,7 +1939,7 @@
                         state.monData.push({ date: d, line, proc, ng, cw, cat });
                     });
                     Object.values(state.monSel).forEach(s => s.clear());
-                    $('monDataStatus').textContent = `✅ ${state.monData.length.toLocaleString()} rekod dimuatkan daripada "${file.name}" [Sheet: ${sheetName}]`;
+                    $('monDataStatus').textContent = `✅ ${state.monData.length.toLocaleString()} rekod dimuatkan daripada "${file.name}" [Sheet: ${sheetName} • Baris ${headerRowNum}]`;
                     renderMonitoringSlicers(); renderMonitoringChart();
                 } catch (err) { showAlert('Ralat fail Monitoring: ' + err.message, 'error'); }
             };
