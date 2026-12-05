@@ -213,9 +213,10 @@
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3 pb-2.5 border-b border-zinc-100">
                     <div>
                         <h3 class="text-sm font-bold">1. NG Qty (Bars) vs. NG Rate by Output % (Line)</h3>
-                        <p class="text-xs text-zinc-500">Normalized using logged Total Output Units alongside Action markers & Benchmark line.</p>
+                        <p class="text-xs text-zinc-500">Normalized using logged Total Output Units. <span class="text-blue-600 font-medium">💡 Double-click bar CW untuk pecahkan ikut tarikh.</span></p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" id="btnDashCollapseCw" onclick="app.collapseDashCws()" class="hidden btn btn-soft-amber py-1 text-xs">↺ Tutup Pecahan CW</button>
                         <div class="flex items-center gap-1.5 bg-red-50 border border-red-200 rounded-lg px-2 py-1">
                             <span class="text-[11px] font-bold text-red-700">🎯 Target:</span>
                             <input type="number" step="any" min="0" id="dashBenchmarkInput" placeholder="e.g. 5" class="w-16 bg-white border border-red-200 rounded px-1.5 py-0.5 text-xs font-semibold outline-none">
@@ -454,7 +455,29 @@
                                 <p id="monChartSub" class="text-xs text-zinc-400">Count of NG Content by Shift Date</p>
                             </div>
                             <div class="flex flex-wrap items-center gap-2">
-                                <select id="monGroupSelect" onchange="app.renderMonitoring()" class="bg-zinc-900 text-white border border-zinc-600 rounded-lg px-2.5 py-1.5 text-xs font-semibold outline-none cursor-pointer">
+                                <!-- Multi-Select NG Mode Dropdown (Monitoring) -->
+                                <div id="monModeDropdownWrap" class="relative">
+                                    <button type="button" id="monModeDropdownBtn" onclick="app.toggleMonModeDropdown()" class="bg-zinc-900 text-white border border-zinc-600 rounded-lg px-2.5 py-1.5 text-xs font-semibold flex items-center justify-between gap-2 min-w-[155px] cursor-pointer hover:bg-zinc-700/60">
+                                        <span id="monModeDropdownLabel" class="truncate max-w-[160px]">All NG Modes</span>
+                                        <span class="text-[10px] text-zinc-400">▼</span>
+                                    </button>
+                                    <div id="monModeDropdownMenu" class="hidden absolute right-0 mt-1.5 w-72 bg-white text-zinc-800 border border-zinc-200 rounded-xl shadow-2xl z-40 overflow-hidden">
+                                        <div class="px-3 py-2 bg-zinc-50 border-b border-zinc-200 flex items-center justify-between text-[11px]">
+                                            <span class="font-bold text-zinc-700">Pilih NG Mode</span>
+                                            <div class="flex gap-2">
+                                                <button type="button" onclick="app.setAllMonModes(true)" class="text-blue-600 font-semibold hover:underline">Select All</button>
+                                                <span class="text-zinc-300">|</span>
+                                                <button type="button" onclick="app.setAllMonModes(false)" class="text-red-600 font-semibold hover:underline">Clear</button>
+                                            </div>
+                                        </div>
+                                        <div class="p-2 border-b border-zinc-100 bg-white">
+                                            <input type="text" id="monModeSearchInput" placeholder="🔍 Cari NG Mode..." oninput="app.filterMonModeList(this.value)" class="inp py-1 px-2 text-xs text-zinc-800">
+                                        </div>
+                                        <div id="monModeCheckboxesList" class="max-h-60 overflow-y-auto p-1.5 space-y-0.5 text-xs"></div>
+                                    </div>
+                                </div>
+                                <button type="button" id="btnMonCollapseCw" onclick="app.collapseMonCws()" class="hidden btn btn-soft-amber py-1 text-xs">↺ Tutup Pecahan CW</button>
+                                <select id="monGroupSelect" onchange="app.onMonGroupChange()" class="bg-zinc-900 text-white border border-zinc-600 rounded-lg px-2.5 py-1.5 text-xs font-semibold outline-none cursor-pointer">
                                     <option value="date">By Date</option>
                                     <option value="cw">By CW</option>
                                 </select>
@@ -666,10 +689,13 @@
             projects: [], rawRecs: [], actions: [], filtered: [], filteredActions: [], visibleActions: [],
             curProj: null, modeCounts: {}, allModes: [], selectedModes: new Set(), modeSearch: '',
             hiddenActionIds: new Set(),
+            dashExpandedCws: new Set(), dashStackMeta: [],
             excelRows: [], excelNewModes: [], excelSlot: '',
             editProjId: null, editActId: null, modalNgId: null, rmReport: false,
             selectedIds: new Set(), lastIdx: -1, inlineEdit: false, dirtyMap: {},
             monData: [], monSel: { lines: new Set(), cats: new Set(), models: new Set(), cws: new Set(), procs: new Set() },
+            monAllModes: [], monModeCounts: {}, monSelectedModes: new Set(), monModeSearch: '', monModeFilterActive: false,
+            monExpandedCws: new Set(), monChartMeta: [],
             charts: {}, scripts: {}, pluginReady: false
         };
 
@@ -737,7 +763,7 @@
             try { const all = getAllPrefs(); delete all[String(pid)]; localStorage.setItem(CFG.PREFS_KEY, JSON.stringify(all)); } catch {}
         }
 
-        // ================= MULTI-SELECT NG MODE DROPDOWN (WITH SEARCH) =================
+        // ================= MULTI-SELECT NG MODE DROPDOWN (DASHBOARD) =================
         function getVisibleModes() {
             const q = state.modeSearch.trim().toLowerCase();
             return q ? state.allModes.filter(m => m.toLowerCase().includes(q)) : state.allModes;
@@ -765,9 +791,45 @@
                 : `<p class="p-2 text-center text-zinc-400">${state.allModes.length ? 'Tiada padanan carian.' : 'Tiada NG Mode.'}</p>`;
         }
 
+        // ================= MULTI-SELECT NG MODE DROPDOWN (MONITORING) =================
+        function getVisibleMonModes() {
+            const q = state.monModeSearch.trim().toLowerCase();
+            return q ? state.monAllModes.filter(m => m.toLowerCase().includes(q)) : state.monAllModes;
+        }
+        function renderMonModeDropdown() {
+            const total = state.monAllModes.length, selCount = state.monSelectedModes.size;
+            let lbl = 'All NG Modes';
+            if (total === 0) lbl = 'No NG Modes';
+            else if (selCount === 0) lbl = '0 NG Modes Selected';
+            else if (selCount === total) lbl = `All NG Modes (${total})`;
+            else if (selCount === 1) lbl = [...state.monSelectedModes][0];
+            else lbl = `${selCount} / ${total} NG Modes`;
+            if ($('monModeDropdownLabel')) $('monModeDropdownLabel').textContent = lbl;
+
+            const visible = getVisibleMonModes();
+            if ($('monModeCheckboxesList')) {
+                $('monModeCheckboxesList').innerHTML = visible.length
+                    ? visible.map(m => {
+                        const checked = state.monSelectedModes.has(m) ? 'checked' : '', col = getModeColor(m);
+                        const cnt = state.monModeCounts[m] || 0;
+                        return `<label class="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg hover:bg-zinc-100 cursor-pointer select-none">
+                            <span class="flex items-center gap-2 min-w-0">
+                                <input type="checkbox" value="${esc(m)}" ${checked} onchange="app.toggleSingleMonMode(this.value, this.checked)" class="rounded cursor-pointer shrink-0">
+                                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${col}"></span>
+                                <span class="truncate text-zinc-800 font-medium">${esc(m)}</span>
+                            </span>
+                            <span class="text-[10px] font-bold text-zinc-400 shrink-0">${cnt}</span>
+                        </label>`;
+                    }).join('')
+                    : `<p class="p-2 text-center text-zinc-400">${state.monAllModes.length ? 'Tiada padanan carian.' : 'Tiada NG Mode.'}</p>`;
+            }
+        }
+
         document.addEventListener('click', e => {
             const wrap = $('modeDropdownWrap');
             if (wrap && !wrap.contains(e.target)) $('modeDropdownMenu')?.classList.add('hidden');
+            const mWrap = $('monModeDropdownWrap');
+            if (mWrap && !mWrap.contains(e.target)) $('monModeDropdownMenu')?.classList.add('hidden');
         });
 
         // ================= CLOUDFLARE R2 UPLOADER =================
@@ -806,6 +868,7 @@
         const toYMD = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
         const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
         const fmtDate = s => { const d = new Date(`${s}T00:00:00`); return isNaN(d) ? s : `${String(d.getDate()).padStart(2,'0')} ${CFG.MONTHS[d.getMonth()]} ${d.getFullYear()}`; };
+        const fmtShortDate = s => { const d = new Date(`${s}T00:00:00`); return isNaN(d) ? s : `${String(d.getDate()).padStart(2,'0')} ${CFG.MONTHS[d.getMonth()]}`; };
         const fmtTime = s => { if (!s) return ''; let [h, m='00'] = s.split(':'); h = +h; return `${String(h%12||12).padStart(2,'0')}:${m} ${h>=12?'PM':'AM'}`; };
         const normTime = t => !t ? '08:00:00' : t.length === 5 ? `${t}:00` : t.slice(0, 8);
         const setNow = () => {
@@ -1148,6 +1211,38 @@
             for (const v of [...set]) if (!valid.has(v)) set.delete(v);
         }
 
+        function getMonBaseRows() {
+            const s = state.monSel;
+            return state.monData.filter(r =>
+                (!s.lines.size || s.lines.has(r.line)) &&
+                (!s.cats.size || s.cats.has(r.cat)) &&
+                (!s.procs.size || s.procs.has(r.proc)) &&
+                (!s.models.size || s.models.has(r.model)) &&
+                (!s.cws.size || s.cws.has(String(r.cw)))
+            );
+        }
+
+        function syncMonModes() {
+            const baseRows = getMonBaseRows();
+            const counts = {};
+            baseRows.forEach(r => { counts[r.ng] = (counts[r.ng] || 0) + 1; });
+            state.monModeCounts = counts;
+            const availModes = Object.keys(counts).sort((a,b) => counts[b] - counts[a]);
+            state.monAllModes = availModes;
+
+            if (!state.monModeFilterActive) {
+                state.monSelectedModes = new Set(availModes);
+            } else {
+                const hadSelection = state.monSelectedModes.size > 0;
+                pruneSet(state.monSelectedModes, availModes);
+                if (hadSelection && state.monSelectedModes.size === 0 && availModes.length > 0) {
+                    state.monModeFilterActive = false;
+                    state.monSelectedModes = new Set(availModes);
+                }
+            }
+            renderMonModeDropdown();
+        }
+
         function renderMonitoringSlicers() {
             const data = state.monData;
             const allLines = [...new Set(data.map(r => r.line).filter(Boolean))].sort((a,b) => (+a - +b) || a.localeCompare(b));
@@ -1182,68 +1277,78 @@
             $('monCwSlicer').innerHTML = allCws.length ? allCws.map(w =>
                 `<button type="button" onclick="app.toggleMonSlicer('cws','${w}')" class="slicer-btn text-center ${state.monSel.cws.has(String(w))?'active':''}">CW${String(w).padStart(2,'0')}</button>`
             ).join('') : '<span class="text-[11px] text-zinc-400 col-span-2">Tiada data</span>';
+
+            syncMonModes();
         }
 
         function renderMonitoringChart() {
             const s = state.monSel;
             const grp = $('monGroupSelect')?.value || 'date';
-            const rows = state.monData.filter(r =>
-                (!s.lines.size || s.lines.has(r.line)) &&
-                (!s.cats.size || s.cats.has(r.cat)) &&
-                (!s.procs.size || s.procs.has(r.proc)) &&
-                (!s.models.size || s.models.has(r.model)) &&
-                (!s.cws.size || s.cws.has(String(r.cw)))
-            );
+            const rows = getMonBaseRows().filter(r => state.monSelectedModes.has(r.ng));
+
             const lineTxt = s.lines.size ? `LINE ${[...s.lines].join(', ')}` : 'ALL LINES';
             const procTxt = s.procs.size ? [...s.procs].slice(0, 3).join(' • ') + (s.procs.size > 3 ? ` (+${s.procs.size-3})` : '') : (s.cats.size ? [...s.cats].join(', ') : 'ALL PROCESSES');
             const modelTxt = s.models.size ? ` [${[...s.models].slice(0, 2).join(', ')}${s.models.size > 2 ? ` +${s.models.size-2}` : ''}]` : '';
             $('monChartTitle').textContent = `${lineTxt} — ${procTxt}${modelTxt}`;
-            $('monChartSub').textContent = grp === 'cw' ? 'Count of NG Content by Calendar Week (CW)' : 'Count of NG Content by Shift Date';
+            $('monChartSub').textContent = grp === 'cw'
+                ? 'Count of NG Content by Calendar Week (CW) — 💡 Double-click bar CW untuk pecahkan ikut tarikh'
+                : 'Count of NG Content by Shift Date';
             $('monTotalBadge').textContent = `${rows.length} NG`;
+            $('btnMonCollapseCw')?.classList.toggle('hidden', !(grp === 'cw' && state.monExpandedCws.size > 0));
 
-            // Hitung kekerapan setiap NG Mode untuk mencari Top 10
             const modeCounts = {};
             rows.forEach(r => { modeCounts[r.ng] = (modeCounts[r.ng] || 0) + 1; });
             const sortedModes = Object.keys(modeCounts).sort((a,b) => modeCounts[b] - modeCounts[a]);
             const topModes = sortedModes.slice(0, 10);
             const hasOthers = sortedModes.length > 10;
 
-            let xKeys = [], xLabels = [];
-            const countsMap = {};
+            const slots = [];
             if (grp === 'cw') {
                 const cwNums = [...new Set(rows.map(r => r.cw).filter(Boolean))].sort((a,b) => a - b);
-                xKeys = cwNums.map(String);
-                xLabels = cwNums.map(w => `CW${String(w).padStart(2,'0')}`);
-                rows.forEach(r => {
-                    if (!r.cw) return;
-                    const m = topModes.includes(r.ng) ? r.ng : 'OTHERS';
-                    const k = `${r.cw}|||${m}`;
-                    countsMap[k] = (countsMap[k]||0) + 1;
+                const rowsByCw = {};
+                rows.forEach(r => { if (!r.cw) return; const wk = String(r.cw); (rowsByCw[wk] ??= []).push(r); });
+                cwNums.forEach(w => {
+                    const wk = String(w), cwLbl = `CW${wk.padStart(2,'0')}`, cwRows = rowsByCw[wk] || [];
+                    if (state.monExpandedCws.has(wk)) {
+                        const dates = [...new Set(cwRows.map(r => r.date))].sort();
+                        dates.forEach(dStr => {
+                            slots.push({
+                                type: 'day', key: dStr, weekKey: wk,
+                                label: [fmtShortDate(dStr), `↳ ${cwLbl}`],
+                                rows: cwRows.filter(r => r.date === dStr)
+                            });
+                        });
+                    } else {
+                        slots.push({ type: 'week', key: wk, weekKey: wk, label: cwLbl, rows: cwRows });
+                    }
                 });
             } else {
-                xKeys = [...new Set(rows.map(r => r.date))].sort();
-                xLabels = xKeys.map(d => fmtDate(d));
-                rows.forEach(r => {
-                    const m = topModes.includes(r.ng) ? r.ng : 'OTHERS';
-                    const k = `${r.date}|||${m}`;
-                    countsMap[k] = (countsMap[k]||0) + 1;
+                const dates = [...new Set(rows.map(r => r.date))].sort();
+                const rowsByDate = {};
+                rows.forEach(r => { (rowsByDate[r.date] ??= []).push(r); });
+                dates.forEach(dStr => {
+                    slots.push({ type: 'day', key: dStr, weekKey: '', label: fmtDate(dStr), rows: rowsByDate[dStr] || [] });
                 });
             }
+
+            state.monChartMeta = slots.map(sl => ({ type: sl.type, weekKey: sl.weekKey, key: sl.key }));
+            const xLabels = slots.map(sl => sl.label);
 
             const ds = topModes.map(m => ({
                 type: 'bar', label: m, backgroundColor: getModeColor(m), borderRadius: 2,
-                data: xKeys.map(k => countsMap[`${k}|||${m}`] || 0)
+                data: slots.map(sl => sl.rows.filter(r => r.ng === m).length)
             }));
 
             if (hasOthers) {
+                const topSet = new Set(topModes);
                 ds.push({
                     type: 'bar', label: 'OTHERS', backgroundColor: '#94a3b8', borderRadius: 2,
-                    data: xKeys.map(k => countsMap[`${k}|||OTHERS`] || 0)
+                    data: slots.map(sl => sl.rows.filter(r => !topSet.has(r.ng)).length)
                 });
             }
             const bm = $('monBenchmarkInput')?.value;
-            if (bm !== '' && !isNaN(bm) && xKeys.length) {
-                ds.push({ type: 'line', label: `Target (${bm})`, data: xKeys.map(() => +bm), borderColor: '#ef4444', borderWidth: 2, borderDash: [6,4], pointRadius: 0, order: 0 });
+            if (bm !== '' && !isNaN(bm) && slots.length) {
+                ds.push({ type: 'line', label: `Target (${bm})`, data: slots.map(() => +bm), borderColor: '#ef4444', borderWidth: 2, borderDash: [6,4], pointRadius: 0, order: 0 });
             }
 
             makeChart('monitoring', 'monitoringChart', {
@@ -1435,22 +1540,74 @@
             if (!state.curProj) return;
             const visActs = state.visibleActions;
 
-            // 1. Stack Chart (NG Qty vs NG Rate % + Benchmark Line + Consistent Colors)
-            const grp = $('ngGroupSelect').value, infoMap = {}, recsMap = {}, actsMap = {};
-            state.filtered.forEach(r => { const ti = getWeekInfo(r.recorded_date), k = grp==='weekly'?ti.weekSortKey:r.recorded_date; infoMap[k]=ti; (recsMap[k]??=[]).push(r); });
-            visActs.forEach(a => { const ti = getWeekInfo(a.date), k = grp==='weekly'?ti.weekSortKey:a.date; infoMap[k]=ti; recsMap[k]??=[]; (actsMap[k]??=[]).push(a); });
-            const keys = Object.keys(infoMap).sort();
-            const stackDs = [{ type: 'line', label: 'NG Rate (%)', data: keys.map(k => { const m = calcOutputMetrics(recsMap[k]||[], actsMap[k]||[]); return m.defectRatePct !== null ? +m.defectRatePct.toFixed(2) : null; }), borderColor: '#059669', borderWidth: 2, pointRadius: 3.5, pointHitRadius: 8, spanGaps: true, tension: .25, yAxisID: 'yRate', order: 0 }];
+            // 1. Stack Chart (NG Qty vs NG Rate % + Benchmark Line + Hybrid Weekly/Expanded Date Drill-Down)
+            const grp = $('ngGroupSelect').value;
+            $('btnDashCollapseCw')?.classList.toggle('hidden', !(grp === 'weekly' && state.dashExpandedCws.size > 0));
+
+            const slots = [];
+            if (grp === 'weekly') {
+                const wkInfo = {}, wkRecs = {}, wkActs = {};
+                state.filtered.forEach(r => { const ti = getWeekInfo(r.recorded_date), k = ti.weekSortKey; wkInfo[k] = ti; (wkRecs[k] ??= []).push(r); });
+                visActs.forEach(a => { const ti = getWeekInfo(a.date), k = ti.weekSortKey; wkInfo[k] = ti; wkRecs[k] ??= []; (wkActs[k] ??= []).push(a); });
+                const wkKeys = Object.keys(wkInfo).sort();
+
+                wkKeys.forEach(wk => {
+                    const recsInWk = wkRecs[wk] || [], actsInWk = wkActs[wk] || [];
+                    if (state.dashExpandedCws.has(wk)) {
+                        const daySet = new Set([...recsInWk.map(r => r.recorded_date), ...actsInWk.map(a => a.date)]);
+                        [...daySet].sort().forEach(dStr => {
+                            const dInfo = getWeekInfo(dStr);
+                            slots.push({
+                                type: 'day', key: dStr, weekKey: wk,
+                                label: [dInfo.dayMonth, `↳ ${dInfo.cw}`],
+                                recs: recsInWk.filter(r => r.recorded_date === dStr),
+                                acts: actsInWk.filter(a => a.date === dStr)
+                            });
+                        });
+                    } else {
+                        slots.push({
+                            type: 'week', key: wk, weekKey: wk,
+                            label: [wkInfo[wk].cw, wkInfo[wk].weekMonthShort],
+                            recs: recsInWk, acts: actsInWk
+                        });
+                    }
+                });
+            } else {
+                const dInfoMap = {}, dRecs = {}, dActs = {};
+                state.filtered.forEach(r => { dInfoMap[r.recorded_date] = getWeekInfo(r.recorded_date); (dRecs[r.recorded_date] ??= []).push(r); });
+                visActs.forEach(a => { dInfoMap[a.date] = getWeekInfo(a.date); dRecs[a.date] ??= []; (dActs[a.date] ??= []).push(a); });
+                Object.keys(dInfoMap).sort().forEach(dStr => {
+                    slots.push({
+                        type: 'day', key: dStr, weekKey: dInfoMap[dStr].weekSortKey,
+                        label: [dInfoMap[dStr].dayMonth, dInfoMap[dStr].cw],
+                        recs: dRecs[dStr] || [], acts: dActs[dStr] || []
+                    });
+                });
+            }
+
+            state.dashStackMeta = slots.map(sl => ({ type: sl.type, weekKey: sl.weekKey, key: sl.key }));
+
+            const stackDs = [{ type: 'line', label: 'NG Rate (%)', data: slots.map(sl => { const m = calcOutputMetrics(sl.recs, sl.acts); return m.defectRatePct !== null ? +m.defectRatePct.toFixed(2) : null; }), borderColor: '#059669', borderWidth: 2, pointRadius: 3.5, pointHitRadius: 8, spanGaps: true, tension: .25, yAxisID: 'yRate', order: 0 }];
 
             const bmVal = $('dashBenchmarkInput')?.value;
-            if (bmVal !== '' && !isNaN(bmVal) && keys.length) {
-                stackDs.push({ type: 'line', label: `Target (${bmVal})`, data: keys.map(() => +bmVal), borderColor: '#dc2626', borderWidth: 2, borderDash: [6,4], pointRadius: 0, yAxisID: 'y', order: 0 });
+            if (bmVal !== '' && !isNaN(bmVal) && slots.length) {
+                stackDs.push({ type: 'line', label: `Target (${bmVal})`, data: slots.map(() => +bmVal), borderColor: '#dc2626', borderWidth: 2, borderDash: [6,4], pointRadius: 0, yAxisID: 'y', order: 0 });
             }
-            Object.keys(state.modeCounts).forEach(m => stackDs.push({ type: 'bar', label: m, backgroundColor: getModeColor(m), borderRadius: 3, yAxisID: 'y', data: keys.map(k => (recsMap[k]||[]).filter(r => r.ng_mode === m).length) }));
+            Object.keys(state.modeCounts).forEach(m => stackDs.push({ type: 'bar', label: m, backgroundColor: getModeColor(m), borderRadius: 3, yAxisID: 'y', data: slots.map(sl => sl.recs.filter(r => r.ng_mode === m).length) }));
+
+            const stackMarkers = visActs.map(a => {
+                let xIdx = -1;
+                if (grp === 'weekly' && !state.dashExpandedCws.has(a.weekSortKey)) {
+                    xIdx = slots.findIndex(sl => sl.type === 'week' && sl.key === a.weekSortKey);
+                } else {
+                    xIdx = slots.findIndex(sl => sl.type === 'day' && sl.key === a.date);
+                }
+                return { displayNum: a.displayNum, title: a.title, status: a.status, xIndex: xIdx };
+            }).filter(m => m.xIndex !== -1);
 
             makeChart('stack', 'weeklyStackChart', {
                 type: 'bar',
-                data: { labels: keys.map(k => grp==='weekly' ? [infoMap[k].cw, infoMap[k].weekMonthShort] : [infoMap[k].dayMonth, infoMap[k].cw]), datasets: stackDs },
+                data: { labels: slots.map(sl => sl.label), datasets: stackDs },
                 options: {
                     responsive: true, maintainAspectRatio: false, layout: { padding: { top: 38 } },
                     interaction: { mode: 'nearest', intersect: true },
@@ -1461,7 +1618,7 @@
                             mode: 'nearest', intersect: true,
                             callbacks: { label: ctx => ctx.dataset.yAxisID === 'yRate' ? ` ${ctx.dataset.label}: ${ctx.parsed.y}%` : ` ${ctx.dataset.label}: ${ctx.parsed.y}` }
                         },
-                        actionBadgesPlugin: { markers: visActs.map(a => ({ displayNum: a.displayNum, title: a.title, status: a.status, xIndex: keys.indexOf(grp==='weekly'?a.weekSortKey:a.date) })).filter(m => m.xIndex !== -1) }
+                        actionBadgesPlugin: { markers: stackMarkers }
                     }
                 }
             });
@@ -1725,6 +1882,7 @@
             if (!state.curProj) return;
             try { localStorage.setItem(CFG.LAST_PROJ_KEY, String(pid)); } catch {}
             state.selectedIds.clear(); state.dirtyMap = {}; state.lastIdx = -1;
+            state.dashExpandedCws.clear();
             state.modeSearch = ''; if ($('modeSearchInput')) $('modeSearchInput').value = '';
             await ensureChartJS();
 
@@ -1801,6 +1959,10 @@
                         }
                         state.monData = parsed.monData;
                         Object.values(state.monSel).forEach(s => s.clear());
+                        state.monModeFilterActive = false;
+                        state.monModeSearch = '';
+                        state.monExpandedCws.clear();
+                        if ($('monModeSearchInput')) $('monModeSearchInput').value = '';
                         $('monDataStatus').textContent = `✅ ${state.monData.length.toLocaleString()} rekod dimuatkan daripada "${file.name}" [Sheet: ${parsed.sheetName} • Baris ${parsed.headerRowNum}]`;
                         renderMonitoringSlicers();
                         renderMonitoringChart();
@@ -1845,11 +2007,45 @@
             clearMonSlicer(key) { state.monSel[key].clear(); renderMonitoringSlicers(); renderMonitoringChart(); },
             resetMonFilters() {
                 Object.values(state.monSel).forEach(s => s.clear());
+                state.monModeFilterActive = false;
+                state.monModeSearch = '';
+                state.monExpandedCws.clear();
+                if ($('monModeSearchInput')) $('monModeSearchInput').value = '';
+                $('monModeDropdownMenu')?.classList.add('hidden');
                 $('monBenchmarkInput').value = '';
                 $('monGroupSelect').value = 'date';
                 renderMonitoringSlicers(); renderMonitoringChart();
             },
+            onMonGroupChange() {
+                state.monExpandedCws.clear();
+                renderMonitoringChart();
+            },
+            collapseMonCws() {
+                state.monExpandedCws.clear();
+                renderMonitoringChart();
+            },
+            collapseDashCws() {
+                state.dashExpandedCws.clear();
+                renderCharts();
+            },
             renderMonitoring() { renderMonitoringChart(); },
+            toggleMonModeDropdown() {
+                const menu = $('monModeDropdownMenu');
+                menu.classList.toggle('hidden');
+                if (!menu.classList.contains('hidden')) setTimeout(() => $('monModeSearchInput')?.focus(), 50);
+            },
+            filterMonModeList(q) { state.monModeSearch = q; renderMonModeDropdown(); },
+            toggleSingleMonMode(mode, checked) {
+                checked ? state.monSelectedModes.add(mode) : state.monSelectedModes.delete(mode);
+                state.monModeFilterActive = state.monSelectedModes.size !== state.monAllModes.length;
+                renderMonModeDropdown(); renderMonitoringChart();
+            },
+            setAllMonModes(selectAll) {
+                const visible = getVisibleMonModes();
+                visible.forEach(m => selectAll ? state.monSelectedModes.add(m) : state.monSelectedModes.delete(m));
+                state.monModeFilterActive = state.monSelectedModes.size !== state.monAllModes.length;
+                renderMonModeDropdown(); renderMonitoringChart();
+            },
             renderAdminYcModes() { renderAdminYcModes(); },
             toggleAdminYcMode(mode, checked) {
                 const list = $('adminNgModes').value.split(',').map(m => m.trim()).filter(Boolean);
@@ -1886,6 +2082,7 @@
                 clearProjPrefs(state.curProj.id);
                 state.selectedModes = new Set(state.allModes);
                 state.hiddenActionIds = new Set();
+                state.dashExpandedCws.clear();
                 state.modeSearch = ''; if ($('modeSearchInput')) $('modeSearchInput').value = '';
                 $('dashboardDateFilter').value = 'all'; $('dashboardFromDate').value = ''; $('dashboardToDate').value = '';
                 $('dashboardFromCW').value = ''; $('dashboardToCW').value = ''; $('dashBenchmarkInput').value = '';
@@ -2139,6 +2336,29 @@
             }
         };
 
+        // ================= DOUBLE-CLICK DRILL-DOWN HANDLERS (DASHBOARD & MONITORING) =================
+        $('weeklyStackChart').addEventListener('dblclick', evt => {
+            if ($('ngGroupSelect').value !== 'weekly') return;
+            const ch = state.charts.stack; if (!ch) return;
+            const pts = ch.getElementsAtEventForMode(evt, 'index', { intersect: false }, true);
+            if (!pts.length) return;
+            const meta = state.dashStackMeta[pts[0].index];
+            if (!meta || !meta.weekKey) return;
+            state.dashExpandedCws.has(meta.weekKey) ? state.dashExpandedCws.delete(meta.weekKey) : state.dashExpandedCws.add(meta.weekKey);
+            renderCharts();
+        });
+
+        $('monitoringChart').addEventListener('dblclick', evt => {
+            if ($('monGroupSelect').value !== 'cw') return;
+            const ch = state.charts.monitoring; if (!ch) return;
+            const pts = ch.getElementsAtEventForMode(evt, 'index', { intersect: false }, true);
+            if (!pts.length) return;
+            const meta = state.monChartMeta[pts[0].index];
+            if (!meta || !meta.weekKey) return;
+            state.monExpandedCws.has(meta.weekKey) ? state.monExpandedCws.delete(meta.weekKey) : state.monExpandedCws.add(meta.weekKey);
+            renderMonitoringChart();
+        });
+
         // ================= EVENT BINDINGS =================
         $('projectSelect').onchange = function() { renderOpFields(this.value, false); };
         $('dashboardProjectSelect').onchange = function() { if (this.value) loadDashboard(this.value); };
@@ -2156,7 +2376,11 @@
         ['dashboardFromCW','dashboardToCW'].forEach(id => $(id).onchange = () => { saveDashPrefs(); applyFilters(); });
         $('btnClearCWRange').onclick = () => { $('dashboardFromCW').value = ''; $('dashboardToCW').value = ''; saveDashPrefs(); applyFilters(); };
         $('dashBenchmarkInput').oninput = () => { saveDashPrefs(); renderCharts(); };
-        ['ngGroupSelect','toggleNgRateOverlay','trendGroupSelect','trendParamSelect','scatterXSelect','scatterYSelect'].forEach(id => $(id).onchange = () => { saveDashPrefs(); if (id === 'trendParamSelect') updateDashboard(); else renderCharts(); });
+        ['ngGroupSelect','toggleNgRateOverlay','trendGroupSelect','trendParamSelect','scatterXSelect','scatterYSelect'].forEach(id => $(id).onchange = () => {
+            if (id === 'ngGroupSelect') state.dashExpandedCws.clear();
+            saveDashPrefs();
+            if (id === 'trendParamSelect') updateDashboard(); else renderCharts();
+        });
         ['inputLSL','inputUSL'].forEach(id => $(id).oninput = () => { saveDashPrefs(); renderCharts(); });
         $('adminLineSelect').onchange = function() { onAdminLineChange(this.value); };
         $('adminProcessSelect').onchange = function() {
