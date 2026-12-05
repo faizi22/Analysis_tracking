@@ -925,7 +925,7 @@
                 const reader = new FileReader();
                 reader.onload = evt => {
                     try {
-                        const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array' });
+                        const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array', cellFormula: false, cellHTML: false, cellText: false, cellDates: true });
                         const { name: sheetName, rows, headerRowNum } = pickDataSheet(wb);
                         if (!rows.length) return showAlert(`Sheet "${sheetName}" kosong.`, 'error');
                         const headers = Object.keys(rows[0]), lookup = {};
@@ -1909,7 +1909,7 @@
             const reader = new FileReader();
             reader.onload = evt => {
                 try {
-                    const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array' });
+                    const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array', cellFormula: false, cellHTML: false, cellText: false, cellDates: true });
                     const { name: sheetName, rows, headerRowNum } = pickDataSheet(wb);
                     if (!rows.length) return showAlert(`Sheet "${sheetName}" kosong.`, 'error');
                     const headers = Object.keys(rows[0]), lookup = {};
