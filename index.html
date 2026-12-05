@@ -288,7 +288,7 @@
                     <div class="h-72"><canvas id="trendChart"></canvas></div>
                 </div>
                 <div class="card p-5">
-                    <div class="flex items-center justify-between gap-2 mb-3 pb-2 border-b border-zinc-100">
+                    <div class="flex items-center justify-between gap-2 mb-3 pb-2.5 border-b border-zinc-100">
                         <h3 class="text-sm font-bold">3. Parameter Relationship (X vs Y)</h3>
                         <div class="flex items-center gap-1 text-xs">
                             <select id="scatterXSelect" class="inp w-auto py-1 text-xs"></select>
@@ -299,7 +299,7 @@
                     <div class="h-60"><canvas id="scatterChart"></canvas></div>
                 </div>
                 <div class="card p-5">
-                    <div class="mb-3 pb-2 border-b border-zinc-100"><h3 class="text-sm font-bold">4. NG Mode Breakdown (Pareto 80/20)</h3></div>
+                    <div class="mb-3 pb-2.5 border-b border-zinc-100"><h3 class="text-sm font-bold">4. NG Mode Breakdown (Pareto 80/20)</h3></div>
                     <div class="h-60"><canvas id="modeBarChart"></canvas></div>
                 </div>
             </div>
@@ -417,6 +417,14 @@
                         </div>
                         <div id="monCatSlicer" class="flex flex-col gap-1 max-h-40 overflow-y-auto"></div>
                     </div>
+                    <!-- Model Slicer -->
+                    <div class="card p-3 bg-zinc-100/80">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="lbl mb-0 text-zinc-800">Model</span>
+                            <button type="button" onclick="app.clearMonSlicer('models')" class="text-[10px] font-bold text-red-600 hover:underline">Clear</button>
+                        </div>
+                        <div id="monModelSlicer" class="flex flex-col gap-1 max-h-36 overflow-y-auto"></div>
+                    </div>
                     <!-- CW Slicer -->
                     <div class="card p-3 bg-zinc-100/80">
                         <div class="flex items-center justify-between mb-2">
@@ -445,7 +453,11 @@
                                 <h2 id="monChartTitle" class="text-base sm:text-lg font-extrabold tracking-wide text-white">ALL LINES — DAILY TREND</h2>
                                 <p id="monChartSub" class="text-xs text-zinc-400">Count of NG Content by Shift Date</p>
                             </div>
-                            <div class="flex items-center gap-2">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <select id="monGroupSelect" onchange="app.renderMonitoring()" class="bg-zinc-900 text-white border border-zinc-600 rounded-lg px-2.5 py-1.5 text-xs font-semibold outline-none cursor-pointer">
+                                    <option value="date">By Date</option>
+                                    <option value="cw">By CW</option>
+                                </select>
                                 <div class="flex items-center gap-1.5 bg-zinc-900 border border-zinc-600 rounded-lg px-2.5 py-1">
                                     <span class="text-[11px] font-bold text-red-400">🎯 Target:</span>
                                     <input type="number" step="any" min="0" id="monBenchmarkInput" placeholder="e.g. 10" oninput="app.renderMonitoring()" class="w-16 bg-zinc-800 text-white border border-zinc-600 rounded px-1.5 py-0.5 text-xs font-semibold outline-none">
@@ -487,7 +499,28 @@
                             </select>
                         </div>
                     </div>
-                    <div><label class="lbl">NG Modes (Comma-separated) *</label><input type="text" id="adminNgModes" required placeholder="e.g. solder ball, solder overflow" class="inp"></div>
+                    <!-- NG Modes: Custom Comma-Separated OR Interlocked from YC File -->
+                    <div class="space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <label class="lbl mb-0">NG Modes (Comma-separated / Pilih dari YC) *</label>
+                            <label class="btn btn-soft-green py-1 px-2.5 text-[11px] cursor-pointer">
+                                📥 Muat Fail YC (Interlock)
+                                <input type="file" id="adminYcFileInput" accept=".xlsx,.xls,.csv" class="hidden">
+                            </label>
+                        </div>
+                        <input type="text" id="adminNgModes" required placeholder="e.g. solder ball, solder overflow" oninput="app.renderAdminYcModes()" class="inp">
+                        <div id="adminYcModeBox" class="p-3 rounded-xl bg-zinc-50 border border-zinc-200 space-y-2">
+                            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                                <span id="adminYcModeStatus" class="font-semibold text-zinc-600">Muat naik fail YC (di sini atau tab Monitoring) & pilih Line/Process/Category untuk pilih NG Mode berkaitan sahaja.</span>
+                                <div id="adminYcModeActions" class="hidden flex items-center gap-2">
+                                    <button type="button" onclick="app.setAllAdminYcModes(true)" class="text-blue-600 font-bold hover:underline">Select All</button>
+                                    <span class="text-zinc-300">|</span>
+                                    <button type="button" onclick="app.setAllAdminYcModes(false)" class="text-red-600 font-bold hover:underline">Clear</button>
+                                </div>
+                            </div>
+                            <div id="adminYcModeList" class="hidden flex flex-wrap gap-1.5 max-h-40 overflow-y-auto pt-1"></div>
+                        </div>
+                    </div>
                     <div class="pt-2 border-t border-zinc-100">
                         <p class="text-xs font-bold uppercase text-blue-600 mb-2">Parameters (1 to 15 Options — Toggle # Number / Abc Text)</p>
                         <div id="adminParamsGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
@@ -636,7 +669,7 @@
             excelRows: [], excelNewModes: [], excelSlot: '',
             editProjId: null, editActId: null, modalNgId: null, rmReport: false,
             selectedIds: new Set(), lastIdx: -1, inlineEdit: false, dirtyMap: {},
-            monData: [], monSel: { lines: new Set(), cats: new Set(), cws: new Set(), procs: new Set() },
+            monData: [], monSel: { lines: new Set(), cats: new Set(), models: new Set(), cws: new Set(), procs: new Set() },
             charts: {}, scripts: {}, pluginReady: false
         };
 
@@ -858,7 +891,6 @@
             const range = XLSX.utils.decode_range(ws['!ref']);
             const startRow = best.startRow + best.hdrIdx;
 
-            // Read the header row to find column letters/indices
             const headers = [];
             for (let c = range.s.c; c <= range.e.c; c++) {
                 const cell = ws[XLSX.utils.encode_cell({ r: startRow, c: c })];
@@ -881,33 +913,34 @@
             const colNg = findColIdx(['NG Content', 'NG_Mode', 'NG Mode', 'Defect', 'Defect_Mode', 'NG Category']);
             const colCw = findColIdx(['CW', 'Week']);
             const colCat = findColIdx(['CATEGORY', 'Category', 'Type']);
+            const colModel = findColIdx(['Model', 'Model Name', 'Model No', 'Product', 'Product Model', 'Part Name', 'Part No']);
 
             if (colNg === null) return null;
 
             const monData = [];
             for (let r = startRow + 1; r <= range.e.r; r++) {
-                // Read ONLY required cells for this row (Massive 10x memory/CPU saving!)
                 const ngCell = ws[XLSX.utils.encode_cell({ r: r, c: colNg })];
                 const ngVal = ngCell ? String(ngCell.v).trim() : '';
-                if (!ngVal) continue; // Skip empty NG rows quickly
+                if (!ngVal) continue;
 
                 const dateCell = colDate !== null ? ws[XLSX.utils.encode_cell({ r: r, c: colDate })] : null;
                 const lineCell = colLine !== null ? ws[XLSX.utils.encode_cell({ r: r, c: colLine })] : null;
                 const procCell = colProc !== null ? ws[XLSX.utils.encode_cell({ r: r, c: colProc })] : null;
                 const cwCell = colCw !== null ? ws[XLSX.utils.encode_cell({ r: r, c: colCw })] : null;
                 const catCell = colCat !== null ? ws[XLSX.utils.encode_cell({ r: r, c: colCat })] : null;
+                const modelCell = colModel !== null ? ws[XLSX.utils.encode_cell({ r: r, c: colModel })] : null;
 
                 const d = parseExcelDate(dateCell ? dateCell.v : '');
                 const line = lineCell ? String(lineCell.v).trim() : '';
                 const proc = procCell ? String(procCell.v).trim() : '';
                 const cw = cwCell && +cwCell.v > 0 ? +cwCell.v : getWeekInfo(d).cwNum;
                 const cat = inferCategory(line, proc, catCell ? catCell.v : '');
+                const model = modelCell ? String(modelCell.v).trim() : '';
 
-                monData.push({ date: d, line, proc, ng: ngVal, cw, cat });
+                monData.push({ date: d, line, proc, ng: ngVal, cw, cat, model });
             }
             return { sheetName: best.name, headerRowNum: startRow + 1, monData };
         }
-
 
         function pickDataSheet(wb) {
             let best = null;
@@ -1110,26 +1143,42 @@
         }
 
         // ================= MONITORING TAB (YC DAILY MONITORING) =================
+        function pruneSet(set, validArr) {
+            const valid = new Set(validArr);
+            for (const v of [...set]) if (!valid.has(v)) set.delete(v);
+        }
+
         function renderMonitoringSlicers() {
             const data = state.monData;
             const allLines = [...new Set(data.map(r => r.line).filter(Boolean))].sort((a,b) => (+a - +b) || a.localeCompare(b));
+            pruneSet(state.monSel.lines, allLines);
             $('monLineSlicer').innerHTML = allLines.length ? allLines.map(l =>
-                `<button type="button" onclick="app.toggleMonSlicer('lines','${esc(l)}')" class="slicer-btn ${state.monSel.lines.has(l)?'active':''}">Line ${esc(l)}</button>`
+                `<button type="button" onclick="app.toggleMonSlicer('lines','${esc(l).replace(/'/g,"\\'")}')" class="slicer-btn ${state.monSel.lines.has(l)?'active':''}">Line ${esc(l)}</button>`
             ).join('') : '<span class="text-[11px] text-zinc-400 col-span-2">Tiada data</span>';
 
             const byLine = state.monSel.lines.size ? data.filter(r => state.monSel.lines.has(r.line)) : data;
             const allCats = [...new Set(byLine.map(r => r.cat).filter(Boolean))].sort();
+            pruneSet(state.monSel.cats, allCats);
             $('monCatSlicer').innerHTML = allCats.length ? allCats.map(c =>
-                `<button type="button" onclick="app.toggleMonSlicer('cats','${esc(c)}')" class="slicer-btn ${state.monSel.cats.has(c)?'active':''}">${esc(c)}</button>`
+                `<button type="button" onclick="app.toggleMonSlicer('cats','${esc(c).replace(/'/g,"\\'")}')" class="slicer-btn ${state.monSel.cats.has(c)?'active':''}">${esc(c)}</button>`
             ).join('') : '<span class="text-[11px] text-zinc-400">Tiada data</span>';
 
             const byCat = state.monSel.cats.size ? byLine.filter(r => state.monSel.cats.has(r.cat)) : byLine;
             const allProcs = [...new Set(byCat.map(r => r.proc).filter(Boolean))].sort();
+            pruneSet(state.monSel.procs, allProcs);
             $('monProcSlicer').innerHTML = allProcs.length ? allProcs.map(p =>
                 `<button type="button" onclick="app.toggleMonSlicer('procs','${esc(p).replace(/'/g,"\\'")}')" class="slicer-btn ${state.monSel.procs.has(p)?'active':''}">${esc(p)}</button>`
             ).join('') : '<span class="text-[11px] text-zinc-400">Tiada data</span>';
 
+            const byProc = state.monSel.procs.size ? byCat.filter(r => state.monSel.procs.has(r.proc)) : byCat;
+            const allModels = [...new Set(byProc.map(r => r.model).filter(Boolean))].sort();
+            pruneSet(state.monSel.models, allModels);
+            $('monModelSlicer').innerHTML = allModels.length ? allModels.map(m =>
+                `<button type="button" onclick="app.toggleMonSlicer('models','${esc(m).replace(/'/g,"\\'")}')" class="slicer-btn ${state.monSel.models.has(m)?'active':''}">${esc(m)}</button>`
+            ).join('') : '<span class="text-[11px] text-zinc-400">Tiada kolum Model</span>';
+
             const allCws = [...new Set(data.map(r => r.cw).filter(Boolean))].sort((a,b) => b - a);
+            pruneSet(state.monSel.cws, allCws.map(String));
             $('monCwSlicer').innerHTML = allCws.length ? allCws.map(w =>
                 `<button type="button" onclick="app.toggleMonSlicer('cws','${w}')" class="slicer-btn text-center ${state.monSel.cws.has(String(w))?'active':''}">CW${String(w).padStart(2,'0')}</button>`
             ).join('') : '<span class="text-[11px] text-zinc-400 col-span-2">Tiada data</span>';
@@ -1137,15 +1186,19 @@
 
         function renderMonitoringChart() {
             const s = state.monSel;
+            const grp = $('monGroupSelect')?.value || 'date';
             const rows = state.monData.filter(r =>
                 (!s.lines.size || s.lines.has(r.line)) &&
                 (!s.cats.size || s.cats.has(r.cat)) &&
                 (!s.procs.size || s.procs.has(r.proc)) &&
+                (!s.models.size || s.models.has(r.model)) &&
                 (!s.cws.size || s.cws.has(String(r.cw)))
             );
             const lineTxt = s.lines.size ? `LINE ${[...s.lines].join(', ')}` : 'ALL LINES';
             const procTxt = s.procs.size ? [...s.procs].slice(0, 3).join(' • ') + (s.procs.size > 3 ? ` (+${s.procs.size-3})` : '') : (s.cats.size ? [...s.cats].join(', ') : 'ALL PROCESSES');
-            $('monChartTitle').textContent = `${lineTxt} — ${procTxt}`;
+            const modelTxt = s.models.size ? ` [${[...s.models].slice(0, 2).join(', ')}${s.models.size > 2 ? ` +${s.models.size-2}` : ''}]` : '';
+            $('monChartTitle').textContent = `${lineTxt} — ${procTxt}${modelTxt}`;
+            $('monChartSub').textContent = grp === 'cw' ? 'Count of NG Content by Calendar Week (CW)' : 'Count of NG Content by Shift Date';
             $('monTotalBadge').textContent = `${rows.length} NG`;
 
             // Hitung kekerapan setiap NG Mode untuk mencari Top 10
@@ -1155,33 +1208,47 @@
             const topModes = sortedModes.slice(0, 10);
             const hasOthers = sortedModes.length > 10;
 
-            const dates = [...new Set(rows.map(r => r.date))].sort();
+            let xKeys = [], xLabels = [];
             const countsMap = {};
-            rows.forEach(r => {
-                const m = topModes.includes(r.ng) ? r.ng : 'OTHERS';
-                const k = `${r.date}|||${m}`;
-                countsMap[k] = (countsMap[k]||0) + 1;
-            });
+            if (grp === 'cw') {
+                const cwNums = [...new Set(rows.map(r => r.cw).filter(Boolean))].sort((a,b) => a - b);
+                xKeys = cwNums.map(String);
+                xLabels = cwNums.map(w => `CW${String(w).padStart(2,'0')}`);
+                rows.forEach(r => {
+                    if (!r.cw) return;
+                    const m = topModes.includes(r.ng) ? r.ng : 'OTHERS';
+                    const k = `${r.cw}|||${m}`;
+                    countsMap[k] = (countsMap[k]||0) + 1;
+                });
+            } else {
+                xKeys = [...new Set(rows.map(r => r.date))].sort();
+                xLabels = xKeys.map(d => fmtDate(d));
+                rows.forEach(r => {
+                    const m = topModes.includes(r.ng) ? r.ng : 'OTHERS';
+                    const k = `${r.date}|||${m}`;
+                    countsMap[k] = (countsMap[k]||0) + 1;
+                });
+            }
 
             const ds = topModes.map(m => ({
                 type: 'bar', label: m, backgroundColor: getModeColor(m), borderRadius: 2,
-                data: dates.map(d => countsMap[`${d}|||${m}`] || 0)
+                data: xKeys.map(k => countsMap[`${k}|||${m}`] || 0)
             }));
 
             if (hasOthers) {
                 ds.push({
                     type: 'bar', label: 'OTHERS', backgroundColor: '#94a3b8', borderRadius: 2,
-                    data: dates.map(d => countsMap[`${d}|||OTHERS`] || 0)
+                    data: xKeys.map(k => countsMap[`${k}|||OTHERS`] || 0)
                 });
             }
             const bm = $('monBenchmarkInput')?.value;
-            if (bm !== '' && !isNaN(bm) && dates.length) {
-                ds.push({ type: 'line', label: `Target (${bm})`, data: dates.map(() => +bm), borderColor: '#ef4444', borderWidth: 2, borderDash: [6,4], pointRadius: 0, order: 0 });
+            if (bm !== '' && !isNaN(bm) && xKeys.length) {
+                ds.push({ type: 'line', label: `Target (${bm})`, data: xKeys.map(() => +bm), borderColor: '#ef4444', borderWidth: 2, borderDash: [6,4], pointRadius: 0, order: 0 });
             }
 
             makeChart('monitoring', 'monitoringChart', {
                 type: 'bar',
-                data: { labels: dates.map(d => fmtDate(d)), datasets: ds },
+                data: { labels: xLabels, datasets: ds },
                 options: {
                     responsive: true, maintainAspectRatio: false,
                     interaction: { mode: 'nearest', intersect: true },
@@ -1197,7 +1264,55 @@
             });
         }
 
-        // ================= ADMIN LINE > PROCESS > CATEGORY =================
+        // ================= ADMIN LINE > PROCESS > CATEGORY + YC INTERLOCK NG MODES =================
+        function getAdminInterlockedModes() {
+            const line = $('adminLineSelect').value.trim();
+            const proc = $('adminProcessSelect').value.trim().toUpperCase();
+            const cat = $('adminCategorySelect').value.trim().toUpperCase();
+            if (!state.monData.length || (!line && !proc && !cat)) return [];
+            const counts = {};
+            state.monData.forEach(r => {
+                if (line && String(r.line).trim() !== line) return;
+                if (proc && String(r.proc).trim().toUpperCase() !== proc) return;
+                if (cat && String(r.cat).trim().toUpperCase() !== cat) return;
+                counts[r.ng] = (counts[r.ng] || 0) + 1;
+            });
+            return Object.keys(counts).sort((a,b) => counts[b] - counts[a]).map(mode => ({ mode, count: counts[mode] }));
+        }
+
+        function renderAdminYcModes() {
+            const statusEl = $('adminYcModeStatus'), actionsEl = $('adminYcModeActions'), listEl = $('adminYcModeList');
+            if (!statusEl) return;
+            if (!state.monData.length) {
+                statusEl.textContent = 'Muat naik fail YC (di sini atau tab Monitoring) & pilih Line/Process/Category untuk pilih NG Mode berkaitan sahaja.';
+                actionsEl.classList.add('hidden'); listEl.classList.add('hidden'); return;
+            }
+            const line = $('adminLineSelect').value.trim();
+            const proc = $('adminProcessSelect').value.trim();
+            const cat = $('adminCategorySelect').value.trim();
+            if (!line && !proc && !cat) {
+                statusEl.textContent = `Fail YC sedia (${state.monData.length.toLocaleString()} rekod). Pilih Line / Process / Category dahulu untuk tapis NG Mode berkaitan.`;
+                actionsEl.classList.add('hidden'); listEl.classList.add('hidden'); return;
+            }
+            const items = getAdminInterlockedModes();
+            if (!items.length) {
+                statusEl.textContent = `Tiada NG Mode dijumpai dalam fail YC untuk ${line ? `Line ${line}` : ''} ${proc ? `• ${proc}` : ''} ${cat ? `• ${cat}` : ''}. Anda boleh taip manual di atas.`;
+                actionsEl.classList.add('hidden'); listEl.classList.add('hidden'); return;
+            }
+            const currentModes = new Set($('adminNgModes').value.split(',').map(m => m.trim().toLowerCase()).filter(Boolean));
+            statusEl.textContent = `🔗 ${items.length} NG Mode berkaitan daripada fail YC (Tick untuk pilih):`;
+            actionsEl.classList.remove('hidden');
+            listEl.classList.remove('hidden');
+            listEl.innerHTML = items.map(it => {
+                const checked = currentModes.has(it.mode.toLowerCase()) ? 'checked' : '';
+                return `<label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs cursor-pointer select-none ${checked ? 'bg-blue-50 border-blue-300 text-blue-900 font-semibold' : 'bg-white border-zinc-200 text-zinc-700 hover:bg-zinc-100'}">
+                    <input type="checkbox" ${checked} onchange="app.toggleAdminYcMode('${esc(it.mode).replace(/'/g,"\\'")}', this.checked)" class="rounded cursor-pointer">
+                    <span>${esc(it.mode)}</span>
+                    <span class="text-[10px] text-zinc-400">(${it.count})</span>
+                </label>`;
+            }).join('');
+        }
+
         function initAdminDropdowns() {
             const opts = SORTED_LINES.map(l => `<option value="${l}">Line ${l}</option>`).join('');
             $('adminLineSelect').innerHTML = '<option value="">-- Select Line --</option>' + opts;
@@ -1225,7 +1340,7 @@
         function onAdminLineChange(line, preserveProc = '') {
             const ps = $('adminProcessSelect'), cs = $('adminCategorySelect');
             $('adminCatAutoBadge').classList.add('hidden');
-            if (!line || !LINE_MASTER[line]) { ps.innerHTML = '<option value="">Select Line First</option>'; ps.disabled = true; cs.value = ''; return; }
+            if (!line || !LINE_MASTER[line]) { ps.innerHTML = '<option value="">Select Line First</option>'; ps.disabled = true; cs.value = ''; renderAdminYcModes(); return; }
             ps.innerHTML = '<option value="">-- Select Process [PN] --</option>' + Object.entries(LINE_MASTER[line]).map(([cat, arr]) => `<optgroup label="${cat}">${arr.map(p => `<option value="${p}" data-cat="${cat}">${p}</option>`).join('')}</optgroup>`).join('');
             ps.disabled = false;
             if (preserveProc) {
@@ -1234,6 +1349,7 @@
                 const cat = ps.selectedOptions?.[0]?.dataset?.cat;
                 if (cat) { cs.value = cat; $('adminCatAutoBadge').classList.remove('hidden'); }
             } else cs.value = '';
+            renderAdminYcModes();
         }
         function renderAdminProjectsList() {
             const fl = $('adminFilterLine').value, fp = $('adminFilterProcess').value, fc = $('adminFilterCategory').value;
@@ -1517,7 +1633,6 @@
             const params = getParams(state.curProj), recs = state.filtered, acts = state.filteredActions;
             const numP = params.filter(p => p.type === 'number'), priP = ($('trendParamSelect').value !== '__ALL__' && $('trendParamSelect').value) || numP[0]?.label;
 
-            // Sequential numbering ONLY for actions visible on graph (no skipped numbers!)
             let seq = 0;
             state.visibleActions = [];
             acts.forEach(a => {
@@ -1535,7 +1650,6 @@
                 a.impactSummary = `NG Rate: ${bTxt} → ${aTxt}`;
             });
 
-            // Render Actions History (with Show on Graph toggle)
             $('actionCountBadge').textContent = `${state.visibleActions.length} / ${acts.length} di Graf`;
             $('actionHistoryContainer').innerHTML = acts.length ? acts.map(a => {
                 const ok = a.status === 'Completed', shown = a.showOnGraph;
@@ -1558,7 +1672,6 @@
                 </div>`;
             }).join('') : '<div class="p-5 text-center text-xs text-zinc-400">No actions recorded in this range.</div>';
 
-            // KPIs & Insights
             $('statTotalNg').textContent = recs.length;
             if (!recs.length) {
                 $('statDateSpan').textContent = 'No records in range'; $('statDefectPct').textContent = '-'; $('statTopMode').textContent = '-'; $('statTopModePct').textContent = '-';
@@ -1665,6 +1778,44 @@
             applyFilters();
         }
 
+        // ================= SHARED YC FILE LOADER (MONITORING & ADMIN) =================
+        function handleYcFileUpload(file, source) {
+            if (!file) return;
+            if (source === 'monitoring') $('monDataStatus').textContent = '⏳ Membaca fail database YC...';
+            else $('adminYcModeStatus').textContent = '⏳ Membaca fail database YC...';
+
+            setTimeout(async () => {
+                await Promise.all([ensureXLSX(), ensureChartJS()]);
+                const reader = new FileReader();
+                reader.onload = evt => {
+                    try {
+                        const wb = XLSX.read(new Uint8Array(evt.target.result), {
+                            type: 'array', cellFormula: false, cellHTML: false, cellText: false, cellDates: true
+                        });
+                        const parsed = pickMonitoringData(wb);
+                        if (!parsed || !parsed.monData || !parsed.monData.length) {
+                            const errMsg = '❌ Tiada data ditemui atau kolum "NG Content" tidak dijumpai.';
+                            if (source === 'monitoring') $('monDataStatus').textContent = errMsg;
+                            else $('adminYcModeStatus').textContent = errMsg;
+                            return showAlert('Kolum "NG Content" tidak dijumpai atau sheet kosong.', 'error');
+                        }
+                        state.monData = parsed.monData;
+                        Object.values(state.monSel).forEach(s => s.clear());
+                        $('monDataStatus').textContent = `✅ ${state.monData.length.toLocaleString()} rekod dimuatkan daripada "${file.name}" [Sheet: ${parsed.sheetName} • Baris ${parsed.headerRowNum}]`;
+                        renderMonitoringSlicers();
+                        renderMonitoringChart();
+                        renderAdminYcModes();
+                        if (source === 'admin') showAlert(`Fail YC dimuatkan (${state.monData.length.toLocaleString()} rekod). Pilih Line/Process/Category untuk tick NG Mode.`);
+                    } catch (err) {
+                        if (source === 'monitoring') $('monDataStatus').textContent = '❌ Ralat membaca fail.';
+                        else $('adminYcModeStatus').textContent = '❌ Ralat membaca fail.';
+                        showAlert('Ralat fail YC: ' + err.message, 'error');
+                    }
+                };
+                reader.readAsArrayBuffer(file);
+            }, 80);
+        }
+
         // ================= APP CONTROLLER =================
         window.app = {
             switchTab(tab) {
@@ -1692,8 +1843,30 @@
                 renderMonitoringSlicers(); renderMonitoringChart();
             },
             clearMonSlicer(key) { state.monSel[key].clear(); renderMonitoringSlicers(); renderMonitoringChart(); },
-            resetMonFilters() { Object.values(state.monSel).forEach(s => s.clear()); $('monBenchmarkInput').value = ''; renderMonitoringSlicers(); renderMonitoringChart(); },
+            resetMonFilters() {
+                Object.values(state.monSel).forEach(s => s.clear());
+                $('monBenchmarkInput').value = '';
+                $('monGroupSelect').value = 'date';
+                renderMonitoringSlicers(); renderMonitoringChart();
+            },
             renderMonitoring() { renderMonitoringChart(); },
+            renderAdminYcModes() { renderAdminYcModes(); },
+            toggleAdminYcMode(mode, checked) {
+                const list = $('adminNgModes').value.split(',').map(m => m.trim()).filter(Boolean);
+                const lower = mode.toLowerCase();
+                const filtered = list.filter(m => m.toLowerCase() !== lower);
+                if (checked) filtered.push(mode);
+                $('adminNgModes').value = filtered.join(', ');
+                renderAdminYcModes();
+            },
+            setAllAdminYcModes(selectAll) {
+                const items = getAdminInterlockedModes().map(x => x.mode);
+                const itemSet = new Set(items.map(m => m.toLowerCase()));
+                const existing = $('adminNgModes').value.split(',').map(m => m.trim()).filter(Boolean);
+                const kept = existing.filter(m => !itemSet.has(m.toLowerCase()));
+                $('adminNgModes').value = (selectAll ? [...kept, ...items] : kept).join(', ');
+                renderAdminYcModes();
+            },
             toggleModeDropdown() {
                 const menu = $('modeDropdownMenu');
                 menu.classList.toggle('hidden');
@@ -1732,6 +1905,7 @@
                 if ($('adminPassword').value === CFG.ADMIN_PASS) {
                     $('adminPassword').value = ''; $('adminLoginBox').classList.add('hidden'); $('adminContentWrap').classList.remove('hidden'); $('btnLockAdmin').classList.remove('hidden');
                     this.refreshProjects(false);
+                    renderAdminYcModes();
                 } else showAlert('Wrong password!', 'error');
             },
             lockAdmin() {
@@ -1744,6 +1918,7 @@
                 $('editModeBanner').classList.add('hidden'); $('adminCancelBtn').classList.add('hidden');
                 $('adminSubmitBtn').textContent = 'Save New Project'; $('adminSubmitBtn').className = 'btn btn-blue flex-1 py-2.5 text-sm';
                 for (let i = 1; i <= 15; i++) { $(`adminParam${i}`).value = i===1?'Motion 1':i===2?'Motion 2':''; $(`adminParam${i}`).dataset.orig = ''; setParamBtn($(`adminParamTypeBtn${i}`), 'number'); }
+                renderAdminYcModes();
             },
             startEditProject(pid) {
                 const p = state.projects.find(x => String(x.id) === String(pid)); if (!p) return;
@@ -1755,6 +1930,7 @@
                 $('editingProjectLabel').textContent = `Editing: ${p.project_title}`;
                 $('editModeBanner').classList.remove('hidden'); $('adminCancelBtn').classList.remove('hidden');
                 $('adminSubmitBtn').textContent = 'Update Project'; $('adminSubmitBtn').className = 'btn btn-green flex-1 py-2.5 text-sm';
+                renderAdminYcModes();
                 $('sectionAdmin').scrollIntoView({ behavior: 'smooth' });
             },
             async deleteProject(pid, title) {
@@ -1983,46 +2159,17 @@
         ['ngGroupSelect','toggleNgRateOverlay','trendGroupSelect','trendParamSelect','scatterXSelect','scatterYSelect'].forEach(id => $(id).onchange = () => { saveDashPrefs(); if (id === 'trendParamSelect') updateDashboard(); else renderCharts(); });
         ['inputLSL','inputUSL'].forEach(id => $(id).oninput = () => { saveDashPrefs(); renderCharts(); });
         $('adminLineSelect').onchange = function() { onAdminLineChange(this.value); };
-        $('adminProcessSelect').onchange = function() { const cat = this.selectedOptions?.[0]?.dataset?.cat; if (cat) { $('adminCategorySelect').value = cat; $('adminCatAutoBadge').classList.remove('hidden'); } };
+        $('adminProcessSelect').onchange = function() {
+            const cat = this.selectedOptions?.[0]?.dataset?.cat;
+            if (cat) { $('adminCategorySelect').value = cat; $('adminCatAutoBadge').classList.remove('hidden'); }
+            renderAdminYcModes();
+        };
+        $('adminCategorySelect').onchange = () => renderAdminYcModes();
         ['adminFilterLine','adminFilterProcess','adminFilterCategory'].forEach(id => $(id).onchange = renderAdminProjectsList);
 
-        // Monitoring Tab File Upload (YC.xlsx / CSV — Auto-Detects Raw Data Sheet & Header Row)
-        $('monFileInput').onchange = async e => {
-            const file = e.target.files?.[0]; if (!file) return;
-            $('monDataStatus').textContent = '⏳ Membaca fail database YC...';
-            
-            // Gunakan setTimeout untuk memberikan laluan kepada UI melukis status "⏳ Membaca..." sebelum memulakan parsing berat
-            setTimeout(async () => {
-                await Promise.all([ensureXLSX(), ensureChartJS()]);
-                const reader = new FileReader();
-                reader.onload = evt => {
-                    try {
-                        const wb = XLSX.read(new Uint8Array(evt.target.result), { 
-                            type: 'array',
-                            cellFormula: false,
-                            cellHTML: false,
-                            cellText: false,
-                            cellDates: true
-                        });
-                        
-                        const parsed = pickMonitoringData(wb);
-                        if (!parsed || !parsed.monData || !parsed.monData.length) {
-                            $('monDataStatus').textContent = '❌ Tiada data ditemui atau format kolum tidak sepadan.';
-                            return showAlert('Kolum "NG Content" tidak dijumpai atau sheet kosong.', 'error');
-                        }
-                        
-                        state.monData = parsed.monData;
-                        Object.values(state.monSel).forEach(s => s.clear());
-                        $('monDataStatus').textContent = `✅ ${state.monData.length.toLocaleString()} rekod dimuatkan daripada "${file.name}" [Sheet: ${parsed.sheetName} • Baris ${parsed.headerRowNum}]`;
-                        renderMonitoringSlicers(); renderMonitoringChart();
-                    } catch (err) { 
-                        $('monDataStatus').textContent = '❌ Ralat membaca fail.';
-                        showAlert('Ralat fail Monitoring: ' + err.message, 'error'); 
-                    }
-                };
-                reader.readAsArrayBuffer(file);
-            }, 100);
-        };
+        // YC File Upload (Monitoring & Admin)
+        $('monFileInput').onchange = e => handleYcFileUpload(e.target.files?.[0], 'monitoring');
+        $('adminYcFileInput').onchange = e => handleYcFileUpload(e.target.files?.[0], 'admin');
 
         $('adminForm').onsubmit = async e => {
             e.preventDefault();
