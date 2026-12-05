@@ -717,8 +717,8 @@
         };
 
         const SORTED_LINES = Object.keys(LINE_MASTER).sort((a,b) => +a - +b);
-        const \$ = id => document.getElementById(id);
-        const \$\$ = sel => document.querySelectorAll(sel);
+        const $ = id => document.getElementById(id);
+        const $$ = sel => document.querySelectorAll(sel);
         const sb = window.supabase?.createClient(CFG.SB_URL, CFG.SB_KEY);
 
         const state = {
@@ -842,7 +842,7 @@
             const orderedThemes = [...getAllThemes(), 'Uncategorized'].filter(t => grouped[t]?.length);
             Object.keys(grouped).forEach(t => { if (!orderedThemes.includes(t)) orderedThemes.push(t); });
             return `<option value="">${placeholder}</option>` + orderedThemes.map(t =>
-                `<optgroup label="🏷️ ${esc(t)}">${grouped[t].map(p => `<option value="\${p.id}">\${esc(p.project_title || `Project #${p.id}`)}</option>`).join('')}</optgroup>`
+                `<optgroup label="🏷️ ${esc(t)}">${grouped[t].map(p => `<option value="${p.id}">${esc(p.project_title || `Project #${p.id}`)}</option>`).join('')}</optgroup>`
             ).join('');
         }
 
@@ -881,8 +881,8 @@
                 if (nextPid) loadDashboard(nextPid);
                 else {
                     state.curProj = null; state.rawRecs = []; state.filtered = []; state.actions = []; state.filteredActions = [];
-                    \$('statTotalNg').textContent = '0'; \$('statDateSpan').textContent = 'Tiada projek dalam Theme ini';
-                    \$('statDefectPct').textContent = '-'; \$('statTopMode').textContent = '-'; $('statTopModePct').textContent = '-';
+                    $('statTotalNg').textContent = '0'; $('statDateSpan').textContent = 'Tiada projek dalam Theme ini';
+                    $('statDefectPct').textContent = '-'; $('statTopMode').textContent = '-'; $('statTopModePct').textContent = '-';
                     $('insightList').innerHTML = '<li>Tiada projek didaftarkan di bawah Theme ini.</li>';
                 }
             }
@@ -966,7 +966,7 @@
                 ? visible.map(m => {
                     const checked = state.selectedModes.has(m) ? 'checked' : '', col = getModeColor(m);
                     return `<label class="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-zinc-100 cursor-pointer select-none">
-                        <input type="checkbox" value="\${esc(m)}" \${checked} onchange="app.toggleSingleMode(this.value, this.checked)" class="rounded cursor-pointer shrink-0">
+                        <input type="checkbox" value="${esc(m)}" ${checked} onchange="app.toggleSingleMode(this.value, this.checked)" class="rounded cursor-pointer shrink-0">
                         <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${col}"></span>
                         <span class="truncate text-zinc-800 font-medium">${esc(m)}</span>
                     </label>`;
@@ -987,7 +987,7 @@
             else if (selCount === total) lbl = `All NG Modes (${total})`;
             else if (selCount === 1) lbl = [...state.monSelectedModes][0];
             else lbl = `${selCount} / ${total} NG Modes`;
-            if (\$('monModeDropdownLabel')) \$('monModeDropdownLabel').textContent = lbl;
+            if ($('monModeDropdownLabel')) $('monModeDropdownLabel').textContent = lbl;
 
             const visible = getVisibleMonModes();
             if ($('monModeCheckboxesList')) {
@@ -997,7 +997,7 @@
                         const cnt = state.monModeCounts[m] || 0;
                         return `<label class="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg hover:bg-zinc-100 cursor-pointer select-none">
                             <span class="flex items-center gap-2 min-w-0">
-                                <input type="checkbox" value="\${esc(m)}" \${checked} onchange="app.toggleSingleMonMode(this.value, this.checked)" class="rounded cursor-pointer shrink-0">
+                                <input type="checkbox" value="${esc(m)}" ${checked} onchange="app.toggleSingleMonMode(this.value, this.checked)" class="rounded cursor-pointer shrink-0">
                                 <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${col}"></span>
                                 <span class="truncate text-zinc-800 font-medium">${esc(m)}</span>
                             </span>
@@ -1027,7 +1027,7 @@
                 const host = `${CFG.R2_ACC}.r2.cloudflarestorage.com`, scope = `${dateStamp}/auto/s3/aws4_request`;
                 const canon = `PUT\n/${CFG.R2_BKT}/${cleanName}\n\nhost:${host}\nx-amz-content-sha256:UNSIGNED-PAYLOAD\nx-amz-date:${amzDate}\n\nhost;x-amz-content-sha256;x-amz-date\nUNSIGNED-PAYLOAD`;
                 const kSign = await hmac(await hmac(await hmac(await hmac(`AWS4${CFG.R2_SEC}`, dateStamp), 'auto'), 's3'), 'aws4_request');
-                const auth = `AWS4-HMAC-SHA256 Credential=${CFG.R2_KEY}/${scope}, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=${hex(await hmac(kSign, `AWS4-HMAC-SHA256\n\${amzDate}\n\${scope}\n${await sha256Hex(canon)}`))}`;
+                const auth = `AWS4-HMAC-SHA256 Credential=${CFG.R2_KEY}/${scope}, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=${hex(await hmac(kSign, `AWS4-HMAC-SHA256\n${amzDate}\n${scope}\n${await sha256Hex(canon)}`))}`;
                 const res = await fetch(`https://${host}/${CFG.R2_BKT}/${cleanName}`, {
                     method: 'PUT', body: file,
                     headers: { 'Content-Type': file.type || 'application/octet-stream', 'x-amz-content-sha256': 'UNSIGNED-PAYLOAD', 'x-amz-date': amzDate, Authorization: auth }
@@ -1056,10 +1056,10 @@
         const normTime = t => !t ? '08:00:00' : t.length === 5 ? `${t}:00` : t.slice(0, 8);
         const setNow = () => {
             const now = new Date(), d = toYMD(now), t = now.toTimeString().slice(0, 8);
-            \$('recordedDate').value = d; \$('recordedTime').value = t;
-            if (!state.editActId) { \$('actionDate').value = d; \$('actionTime').value = t.slice(0, 5); }
+            $('recordedDate').value = d; $('recordedTime').value = t;
+            if (!state.editActId) { $('actionDate').value = d; $('actionTime').value = t.slice(0, 5); }
             const wi = getWeekInfo(d);
-            if (\$('monTodayBadge')) \$('monTodayBadge').textContent = `${fmtDate(d)} • ${wi.cw}`;
+            if ($('monTodayBadge')) $('monTodayBadge').textContent = `${fmtDate(d)} • ${wi.cw}`;
         };
         const getWeekInfo = dStr => {
             const d = new Date(`${dStr}T00:00:00`);
@@ -1256,13 +1256,13 @@
             return '08:00:00';
         }
         function mountExcelBox(slot) {
-            \$('excelBoxSlotOp').innerHTML = ''; \$('excelBoxSlotDash').innerHTML = '';
+            $('excelBoxSlotOp').innerHTML = ''; $('excelBoxSlotDash').innerHTML = '';
             if (!slot) { state.excelSlot = ''; return; }
             state.excelSlot = slot;
-            const target = slot === 'operator' ? \$('excelBoxSlotOp') : \$('excelBoxSlotDash');
+            const target = slot === 'operator' ? $('excelBoxSlotOp') : $('excelBoxSlotDash');
             target.appendChild($('excelBoxTpl').content.cloneNode(true));
             ensureXLSX();
-            const getActiveProj = () => state.projects.find(p => String(p.id) === String(slot === 'operator' ? \$('projectSelect').value : \$('dashboardProjectSelect').value));
+            const getActiveProj = () => state.projects.find(p => String(p.id) === String(slot === 'operator' ? $('projectSelect').value : $('dashboardProjectSelect').value));
             $('btnDownloadTemplate').onclick = async () => {
                 const proj = getActiveProj(); if (!proj) return showAlert('Pilih Project dahulu.', 'error');
                 await ensureXLSX();
@@ -1356,7 +1356,7 @@
             };
             $('btnProcessExcelUpload').onclick = async () => {
                 const proj = getActiveProj(); if (!sb || !proj || !state.excelRows.length) return;
-                const mode = \$('excelUploadMode').value, btn = \$('btnProcessExcelUpload');
+                const mode = $('excelUploadMode').value, btn = $('btnProcessExcelUpload');
                 btn.disabled = true; btn.textContent = 'Memproses data...';
                 try {
                     if (state.excelNewModes.length) {
@@ -1577,7 +1577,7 @@
         }
 
         function renderAdminYcModes() {
-            const statusEl = \$('adminYcModeStatus'), actionsEl = \$('adminYcModeActions'), listEl = $('adminYcModeList');
+            const statusEl = $('adminYcModeStatus'), actionsEl = $('adminYcModeActions'), listEl = $('adminYcModeList');
             if (!statusEl) return;
             if (!state.monData.length) {
                 statusEl.textContent = 'Muat naik fail YC (di sini atau tab Monitoring) & pilih Line/Process/Category untuk pilih NG Mode berkaitan sahaja.';
@@ -1602,7 +1602,7 @@
             listEl.innerHTML = items.map(it => {
                 const checked = currentModes.has(it.mode.toLowerCase()) ? 'checked' : '';
                 return `<label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs cursor-pointer select-none ${checked ? 'bg-blue-50 border-blue-300 text-blue-900 font-semibold' : 'bg-white border-zinc-200 text-zinc-700 hover:bg-zinc-100'}">
-                    <input type="checkbox" \${checked} onchange="app.toggleAdminYcMode('\${esc(it.mode).replace(/'/g,"\\'")}', this.checked)" class="rounded cursor-pointer">
+                    <input type="checkbox" ${checked} onchange="app.toggleAdminYcMode('${esc(it.mode).replace(/'/g,"\\'")}', this.checked)" class="rounded cursor-pointer">
                     <span>${esc(it.mode)}</span>
                     <span class="text-[10px] text-zinc-400">(${it.count})</span>
                 </label>`;
@@ -1614,16 +1614,16 @@
             $('adminLineSelect').innerHTML = '<option value="">-- Select Line --</option>' + opts;
             $('adminFilterLine').innerHTML = '<option value="all">Filter: All Lines</option>' + opts;
             const cwOpts = '<option value="">All</option>' + Array.from({ length: 53 }, (_, i) => `<option value="${i+1}">CW${String(i+1).padStart(2,'0')}</option>`).join('');
-            \$('dashboardFromCW').innerHTML = cwOpts; \$('dashboardToCW').innerHTML = cwOpts;
+            $('dashboardFromCW').innerHTML = cwOpts; $('dashboardToCW').innerHTML = cwOpts;
 
             $('adminParamsGrid').innerHTML = Array.from({ length: 15 }, (_, idx) => {
                 const i = idx + 1;
                 return `<div class="p-2 rounded-lg border border-zinc-200 bg-zinc-50/60 space-y-1">
                     <div class="flex justify-between items-center">
                         <span class="text-[11px] font-semibold text-zinc-700">Param ${i}${i===1?' *':''}</span>
-                        <button type="button" id="adminParamTypeBtn\${i}" data-type="number" onclick="app.toggleParamType(\${i})" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-700 border border-blue-200"># Number</button>
+                        <button type="button" id="adminParamTypeBtn${i}" data-type="number" onclick="app.toggleParamType(${i})" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-700 border border-blue-200"># Number</button>
                     </div>
-                    <input type="text" id="adminParam\${i}" data-orig="" value="\${i===1?'Motion 1':i===2?'Motion 2':''}" \${i===1?'required':''} placeholder="\${i===1?'Required':'Optional'}" class="inp py-1 text-xs">
+                    <input type="text" id="adminParam${i}" data-orig="" value="${i===1?'Motion 1':i===2?'Motion 2':''}" ${i===1?'required':''} placeholder="${i===1?'Required':'Optional'}" class="inp py-1 text-xs">
                 </div>`;
             }).join('');
             renderThemeDropdowns();
@@ -1635,10 +1635,10 @@
             btn.className = `px-1.5 py-0.5 rounded text-[10px] font-bold border ${isT ? 'bg-amber-100 text-amber-800 border-amber-300' : 'bg-blue-100 text-blue-700 border-blue-200'}`;
         };
         function onAdminLineChange(line, preserveProc = '') {
-            const ps = \$('adminProcessSelect'), cs = \$('adminCategorySelect');
+            const ps = $('adminProcessSelect'), cs = $('adminCategorySelect');
             $('adminCatAutoBadge').classList.add('hidden');
             if (!line || !LINE_MASTER[line]) { ps.innerHTML = '<option value="">Select Line First</option>'; ps.disabled = true; cs.value = ''; renderAdminYcModes(); return; }
-            ps.innerHTML = '<option value="">-- Select Process [PN] --</option>' + Object.entries(LINE_MASTER[line]).map(([cat, arr]) => `<optgroup label="${cat}">${arr.map(p => `<option value="\${p}" data-cat="\${cat}">${p}</option>`).join('')}</optgroup>`).join('');
+            ps.innerHTML = '<option value="">-- Select Process [PN] --</option>' + Object.entries(LINE_MASTER[line]).map(([cat, arr]) => `<optgroup label="${cat}">${arr.map(p => `<option value="${p}" data-cat="${cat}">${p}</option>`).join('')}</optgroup>`).join('');
             ps.disabled = false;
             if (preserveProc) {
                 ps.value = preserveProc;
@@ -1650,7 +1650,7 @@
         }
         function renderAdminProjectsList() {
             const ft = $('adminFilterTheme')?.value || 'all';
-            const fl = \$('adminFilterLine').value, fp = \$('adminFilterProcess').value, fc = $('adminFilterCategory').value;
+            const fl = $('adminFilterLine').value, fp = $('adminFilterProcess').value, fc = $('adminFilterCategory').value;
             const procs = new Set();
             (fl !== 'all' && LINE_MASTER[fl] ? [fl] : SORTED_LINES).forEach(l => Object.values(LINE_MASTER[l]).forEach(a => a.forEach(p => procs.add(p))));
             $('adminFilterProcess').innerHTML = '<option value="all">Filter: All Processes</option>' + [...procs].map(p => `<option value="${p}">${p}</option>`).join('');
@@ -1687,8 +1687,8 @@
                             const t = p.project_title || `Project #${p.id}`, ps = getParams(p), m = getProjMeta(p);
                             return `<div class="flex items-center justify-between gap-2 p-2.5 hover:bg-zinc-50">
                                 <div class="min-w-0 flex-1">
-                                    <p class="font-semibold text-sm truncate">\${esc(t)} \${m.line ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-200">L${m.line} • ${m.category}</span>` : ''}</p>
-                                    <p class="text-[11px] text-zinc-500 truncate">Params: \${ps.map(x => x.label).join(', ')} | Modes: \${(p.ng_modes||[]).join(', ')}</p>
+                                    <p class="font-semibold text-sm truncate">${esc(t)} ${m.line ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-200">L${m.line} • ${m.category}</span>` : ''}</p>
+                                    <p class="text-[11px] text-zinc-500 truncate">Params: ${ps.map(x => x.label).join(', ')} | Modes: ${(p.ng_modes||[]).join(', ')}</p>
                                 </div>
                                 <div class="flex gap-1.5 shrink-0">
                                     <button type="button" onclick="app.startEditProject('${p.id}')" class="btn btn-soft-blue py-1">Edit</button>
@@ -1701,10 +1701,10 @@
             }).join('');
         }
         function renderOpFields(pid, preserve) {
-            const prev = {}; if (preserve) \$\$('.dyn-in').forEach(el => prev[el.dataset.lbl] = el.value);
+            const prev = {}; if (preserve) $$('.dyn-in').forEach(el => prev[el.dataset.lbl] = el.value);
             const prevM = $('ngModeSelect').value;
             const proj = state.projects.find(p => String(p.id) === String(pid));
-            if (!proj) { \$('ngModeSelect').innerHTML = '<option value="">Select Project First</option>'; \$('ngModeSelect').disabled = true; $('dynamicParamsContainer').classList.add('hidden'); return; }
+            if (!proj) { $('ngModeSelect').innerHTML = '<option value="">Select Project First</option>'; $('ngModeSelect').disabled = true; $('dynamicParamsContainer').classList.add('hidden'); return; }
             $('ngModeSelect').disabled = false;
             $('ngModeSelect').innerHTML = '<option value="">-- Select NG Mode --</option>' + (proj.ng_modes || []).map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
             if (preserve && prevM) $('ngModeSelect').value = prevM;
@@ -1712,8 +1712,8 @@
             $('dynamicParamsContainer').classList.toggle('hidden', !ps.length);
             $('dynamicFields').innerHTML = ps.map(p => {
                 const isT = p.type === 'text';
-                return `<div><div class="flex justify-between mb-1"><span class="text-xs font-semibold">\${esc(p.label)} *</span><span class="text-[10px] px-1.5 rounded \${isT?'bg-amber-100 text-amber-800':'bg-blue-50 text-blue-700'}">${isT?'Text':'Num'}</span></div>
-                <input type="\${isT?'text':'number'}" \${isT?'':'step="any"'} data-lbl="\${esc(p.label)}" data-type="\${p.type}" value="${esc(preserve ? prev[p.label] ?? '' : '')}" required class="dyn-in inp"></div>`;
+                return `<div><div class="flex justify-between mb-1"><span class="text-xs font-semibold">${esc(p.label)} *</span><span class="text-[10px] px-1.5 rounded ${isT?'bg-amber-100 text-amber-800':'bg-blue-50 text-blue-700'}">${isT?'Text':'Num'}</span></div>
+                <input type="${isT?'text':'number'}" ${isT?'':'step="any"'} data-lbl="${esc(p.label)}" data-type="${p.type}" value="${esc(preserve ? prev[p.label] ?? '' : '')}" required class="dyn-in inp"></div>`;
             }).join('');
         }
 
@@ -1843,7 +1843,7 @@
             });
 
             // 2. Trend Chart
-            const numP = getParams(state.curProj).filter(p => p.type === 'number'), selP = \$('trendParamSelect').value, tGrp = \$('trendGroupSelect').value, showRate = $('toggleNgRateOverlay').checked;
+            const numP = getParams(state.curProj).filter(p => p.type === 'number'), selP = $('trendParamSelect').value, tGrp = $('trendGroupSelect').value, showRate = $('toggleNgRateOverlay').checked;
             const bKeys = [], bRecs = {}, xLbl = [], bounds = [], pctS = [], tTitles = [];
             if (tGrp === 'raw') {
                 let lastD = '';
@@ -1873,8 +1873,8 @@
             } else {
                 $('specLimitInputs').classList.remove('hidden');
                 const st = calcStats(state.filtered.map(r => r.parameter_values?.[selP])), sv = getS(selP);
-                const lsl = \$('inputLSL').value !== '' ? +\$('inputLSL').value : (st.n > 1 ? st.mean - 2*st.std : null);
-                const usl = \$('inputUSL').value !== '' ? +\$('inputUSL').value : (st.n > 1 ? st.mean + 2*st.std : null);
+                const lsl = $('inputLSL').value !== '' ? +$('inputLSL').value : (st.n > 1 ? st.mean - 2*st.std : null);
+                const usl = $('inputUSL').value !== '' ? +$('inputUSL').value : (st.n > 1 ? st.mean + 2*st.std : null);
                 tDs.push({ label: selP, data: sv, borderColor: '#18181b', pointRadius: 4, pointHitRadius: 8, borderWidth: 2, tension: .15, yAxisID: 'y' });
                 if (st.n) tDs.push({ label: `Avg (${st.mean.toFixed(2)})`, data: sv.map(() => st.mean), borderColor: '#10b981', borderDash: [4,4], pointRadius: 0, yAxisID: 'y' });
                 if (usl !== null) tDs.push({ label: `Max (${usl.toFixed(2)})`, data: sv.map(() => usl), borderColor: '#ef4444', borderDash: [6,4], pointRadius: 0, yAxisID: 'y' });
@@ -1900,7 +1900,7 @@
             });
 
             // 3. Scatter Chart (Consistent Colors)
-            const xl = \$('scatterXSelect').value || 'Param 1', yl = \$('scatterYSelect').value || 'Param 2';
+            const xl = $('scatterXSelect').value || 'Param 1', yl = $('scatterYSelect').value || 'Param 2';
             makeChart('scatter', 'scatterChart', {
                 type: 'scatter',
                 data: { datasets: Object.keys(state.modeCounts).map(m => ({ label: m, backgroundColor: getModeColor(m), pointRadius: 5, pointHitRadius: 8, data: state.filtered.filter(r => r.ng_mode === m).map(r => ({ x: +(r.parameter_values?.[xl]||0), y: +(r.parameter_values?.[yl]||0) })) })) },
@@ -1948,10 +1948,10 @@
                 const means = Object.fromEntries(params.filter(p => p.type==='number').map(p => [p.label, calcStats(recs.map(r => r.parameter_values?.[p.label])).mean]));
                 $('matrixTableBody').innerHTML = modes.map(m => {
                     const mr = recs.filter(r => r.ng_mode === m);
-                    return `<tr class="hover:bg-zinc-50"><td class="p-3 font-bold">\${esc(m)}</td><td class="p-3">\${modeCounts[m]}</td>${params.map(p => {
+                    return `<tr class="hover:bg-zinc-50"><td class="p-3 font-bold">${esc(m)}</td><td class="p-3">${modeCounts[m]}</td>${params.map(p => {
                         if (p.type === 'text') { const ts = calcTopText(mr.map(r => r.parameter_values?.[p.label])); return `<td class="p-3">${esc(ts.top)} ${ts.top!=='-'?`<span class="text-[10px] px-1 rounded bg-amber-50 text-amber-800">${ts.pct}%</span>`:''}</td>`; }
                         const st = calcStats(mr.map(r => r.parameter_values?.[p.label])), base = means[p.label], diff = base ? ((st.mean - base)/Math.abs(base))*100 : 0;
-                        return `<td class="p-3">${st.mean.toFixed(2)} ${Math.abs(diff)>=5?`<span class="text-[10px] font-bold px-1 rounded bg-red-50 text-red-600">\${diff>0?'+':''}\${diff.toFixed(0)}%</span>`:''}</td>`;
+                        return `<td class="p-3">${st.mean.toFixed(2)} ${Math.abs(diff)>=5?`<span class="text-[10px] font-bold px-1 rounded bg-red-50 text-red-600">${diff>0?'+':''}${diff.toFixed(0)}%</span>`:''}</td>`;
                     }).join('')}</tr>`;
                 }).join('');
             }
@@ -1974,15 +1974,15 @@
                     const bg = state.dirtyMap[rid] ? 'bg-amber-50/80' : (chk ? 'bg-blue-50/50' : 'hover:bg-zinc-50');
                     const mOpts = allModes.map(m => `<option value="${esc(m)}" ${m===cur.ng_mode?'selected':''}>${esc(m)}</option>`).join('');
                     const pCells = params.map(p => `<td class="p-1"><input type="${p.type==='text'?'text':'number'}" ${p.type==='text'?'':'step="any"'} value="${esc(v[p.label]??'')}" oninput="app.editCell('${rid}','param',this.value,'${esc(p.label)}','${p.type}')" class="inp py-1 px-1.5 text-xs w-24"></td>`).join('');
-                    return `<tr id="row_\${rid}" class="\${bg}">
-                        <td class="p-2"><input type="checkbox" \${chk} onclick="app.clickRowChk(event,'\${rid}',${idx})" class="rounded cursor-pointer"></td>
-                        <td class="p-1"><input type="date" value="\${esc(cur.recorded_date)}" onchange="app.editCell('\${rid}','recorded_date',this.value)" class="inp py-1 px-1.5 text-xs"></td>
-                        <td class="p-1"><input type="time" step="1" value="\${esc(cur.recorded_time)}" onchange="app.editCell('\${rid}','recorded_time',this.value)" class="inp py-1 px-1.5 text-xs"></td>
-                        <td class="p-1"><input type="text" value="\${esc(cur.operator_name)}" oninput="app.editCell('\${rid}','operator_name',this.value)" class="inp py-1 px-1.5 text-xs w-24"></td>
-                        <td class="p-1"><select onchange="app.editCell('\${rid}','ng_mode',this.value)" class="inp py-1 px-1.5 text-xs font-semibold text-red-700">\${mOpts}</select></td>
+                    return `<tr id="row_${rid}" class="${bg}">
+                        <td class="p-2"><input type="checkbox" ${chk} onclick="app.clickRowChk(event,'${rid}',${idx})" class="rounded cursor-pointer"></td>
+                        <td class="p-1"><input type="date" value="${esc(cur.recorded_date)}" onchange="app.editCell('${rid}','recorded_date',this.value)" class="inp py-1 px-1.5 text-xs"></td>
+                        <td class="p-1"><input type="time" step="1" value="${esc(cur.recorded_time)}" onchange="app.editCell('${rid}','recorded_time',this.value)" class="inp py-1 px-1.5 text-xs"></td>
+                        <td class="p-1"><input type="text" value="${esc(cur.operator_name)}" oninput="app.editCell('${rid}','operator_name',this.value)" class="inp py-1 px-1.5 text-xs w-24"></td>
+                        <td class="p-1"><select onchange="app.editCell('${rid}','ng_mode',this.value)" class="inp py-1 px-1.5 text-xs font-semibold text-red-700">${mOpts}</select></td>
                         ${pCells}
-                        <td class="p-1"><input type="number" step="1" min="0" value="\${esc(v._total_output??'')}" oninput="app.editCell('\${rid}','_total_output',this.value)" class="inp py-1 px-1.5 text-xs w-20"></td>
-                        <td class="p-1"><input type="text" value="\${esc(cur.remarks)}" oninput="app.editCell('\${rid}','remarks',this.value)" class="inp py-1 px-1.5 text-xs w-28"></td>
+                        <td class="p-1"><input type="number" step="1" min="0" value="${esc(v._total_output??'')}" oninput="app.editCell('${rid}','_total_output',this.value)" class="inp py-1 px-1.5 text-xs w-20"></td>
+                        <td class="p-1"><input type="text" value="${esc(cur.remarks)}" oninput="app.editCell('${rid}','remarks',this.value)" class="inp py-1 px-1.5 text-xs w-28"></td>
                         <td class="p-1 text-right"><button type="button" onclick="app.deleteNg('${rid}')" class="btn btn-soft-red py-1 px-2">✕</button></td>
                     </tr>`;
                 }
@@ -1990,7 +1990,7 @@
                 const pills = params.map(p => `<span class="inline-block ${p.type==='text'?'bg-amber-50 text-amber-900 border-amber-200':'bg-zinc-100 text-zinc-800 border-zinc-200'} border px-1.5 py-0.5 rounded text-xs mr-1 mb-0.5">${esc(p.label)}: <b>${esc(v[p.label]??'-')}</b></span>`).join('')
                     + (v._total_output ? `<span class="inline-block bg-emerald-50 text-emerald-800 border border-emerald-200 px-1.5 py-0.5 rounded text-xs">Out: <b>${v._total_output}</b></span>` : '');
                 return `<tr class="${chk ? 'bg-blue-50/60' : 'hover:bg-zinc-50'}">
-                    <td class="p-3"><input type="checkbox" \${chk} onclick="app.clickRowChk(event,'\${rid}',${idx})" class="rounded cursor-pointer"></td>
+                    <td class="p-3"><input type="checkbox" ${chk} onclick="app.clickRowChk(event,'${rid}',${idx})" class="rounded cursor-pointer"></td>
                     <td class="p-3 whitespace-nowrap text-zinc-600"><b class="text-zinc-800">${ti.cw}</b> • ${fmtDate(r.recorded_date)} ${r.recorded_time.slice(0,5)}</td>
                     <td class="p-3 font-medium">${esc(r.operator_name)}</td>
                     <td class="p-3 font-semibold text-red-600">${esc(r.ng_mode)}</td>
@@ -2007,7 +2007,7 @@
 
         function updateDashboard() {
             const params = getParams(state.curProj), recs = state.filtered, acts = state.filteredActions;
-            const numP = params.filter(p => p.type === 'number'), priP = (\$('trendParamSelect').value !== '__ALL__' && \$('trendParamSelect').value) || numP[0]?.label;
+            const numP = params.filter(p => p.type === 'number'), priP = ($('trendParamSelect').value !== '__ALL__' && $('trendParamSelect').value) || numP[0]?.label;
 
             let seq = 0;
             state.visibleActions = [];
@@ -2029,19 +2029,19 @@
             $('actionCountBadge').textContent = `${state.visibleActions.length} / ${acts.length} di Graf`;
             $('actionHistoryContainer').innerHTML = acts.length ? acts.map(a => {
                 const ok = a.status === 'Completed', shown = a.showOnGraph;
-                return `<div onclick="if(!['BUTTON','A','INPUT','LABEL'].includes(event.target.tagName))app.inspectAction('\${a.id}')" ondblclick="if(!['BUTTON','A','INPUT','LABEL'].includes(event.target.tagName))app.openReport('\${a.id}')" class="p-3.5 ${shown ? 'hover:bg-zinc-50' : 'bg-zinc-50/80 opacity-70'} flex flex-col sm:flex-row sm:items-center justify-between gap-2 cursor-pointer">
+                return `<div onclick="if(!['BUTTON','A','INPUT','LABEL'].includes(event.target.tagName))app.inspectAction('${a.id}')" ondblclick="if(!['BUTTON','A','INPUT','LABEL'].includes(event.target.tagName))app.openReport('${a.id}')" class="p-3.5 ${shown ? 'hover:bg-zinc-50' : 'bg-zinc-50/80 opacity-70'} flex flex-col sm:flex-row sm:items-center justify-between gap-2 cursor-pointer">
                     <div class="flex items-center gap-3 min-w-0 flex-1">
-                        <span class="w-6 h-6 rounded-full font-bold text-xs flex items-center justify-center text-white shrink-0 \${!shown ? 'bg-zinc-400' : (ok?'bg-emerald-600':'bg-amber-500')}">\${shown ? a.displayNum : '—'}</span>
-                        <div class="sm:w-52 shrink-0"><p class="font-bold text-sm truncate">\${esc(a.title)} \${a.reportUrl?'📎':''}</p><p class="text-[11px] text-zinc-500">${a.cw} • ${fmtDate(a.date)}</p></div>
-                        <div class="min-w-0 flex-1 text-xs"><p class="text-zinc-800">\${esc(a.description)}</p><div class="text-[11px] text-zinc-600 mt-0.5">\${a.impactHtml}</div></div>
+                        <span class="w-6 h-6 rounded-full font-bold text-xs flex items-center justify-center text-white shrink-0 ${!shown ? 'bg-zinc-400' : (ok?'bg-emerald-600':'bg-amber-500')}">${shown ? a.displayNum : '—'}</span>
+                        <div class="sm:w-52 shrink-0"><p class="font-bold text-sm truncate">${esc(a.title)} ${a.reportUrl?'📎':''}</p><p class="text-[11px] text-zinc-500">${a.cw} • ${fmtDate(a.date)}</p></div>
+                        <div class="min-w-0 flex-1 text-xs"><p class="text-zinc-800">${esc(a.description)}</p><div class="text-[11px] text-zinc-600 mt-0.5">${a.impactHtml}</div></div>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
                         <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer ${shown ? 'bg-blue-50 text-blue-800 border-blue-200' : 'bg-zinc-100 text-zinc-500 border-zinc-200'}" title="Papar atau sembunyi dari graf">
-                            <input type="checkbox" \${shown?'checked':''} onchange="app.toggleActionVisibility('\${a.id}', this.checked)" class="rounded cursor-pointer">
+                            <input type="checkbox" ${shown?'checked':''} onchange="app.toggleActionVisibility('${a.id}', this.checked)" class="rounded cursor-pointer">
                             <span>👁️ Graf</span>
                         </label>
                         <button type="button" onclick="app.openReport('${a.id}')" class="btn btn-soft-blue py-1">📂 Report</button>
-                        <button type="button" onclick="app.toggleActionStatus('\${a.id}')" class="btn py-1 \${ok?'btn-soft-green':'btn-soft-amber'}">${ok?'✔ Completed':'🕒 Monitoring'}</button>
+                        <button type="button" onclick="app.toggleActionStatus('${a.id}')" class="btn py-1 ${ok?'btn-soft-green':'btn-soft-amber'}">${ok?'✔ Completed':'🕒 Monitoring'}</button>
                         <button type="button" onclick="app.startEditAction('${a.id}')" class="btn btn-soft py-1">Edit</button>
                         <button type="button" onclick="app.deleteAction('${a.id}','${esc(a.title).replace(/'/g,"\\'")}')" class="btn btn-soft-red py-1 px-2">✕</button>
                     </div>
@@ -2050,7 +2050,7 @@
 
             $('statTotalNg').textContent = recs.length;
             if (!recs.length) {
-                \$('statDateSpan').textContent = 'No records in range'; \$('statDefectPct').textContent = '-'; \$('statTopMode').textContent = '-'; \$('statTopModePct').textContent = '-';
+                $('statDateSpan').textContent = 'No records in range'; $('statDefectPct').textContent = '-'; $('statTopMode').textContent = '-'; $('statTopModePct').textContent = '-';
                 $('insightList').innerHTML = '<li>No NG records found for this filter.</li>';
                 state.modeCounts = {}; renderCharts(); renderTables(params, [], {}); return;
             }
@@ -2071,9 +2071,9 @@
 
         function applyFilters() {
             if (!state.curProj) return;
-            const fD = \$('dashboardFromDate').value, tD = \$('dashboardToDate').value;
-            const fCW = \$('dashboardFromCW').value ? +\$('dashboardFromCW').value : 0;
-            const tCW = \$('dashboardToCW').value ? +\$('dashboardToCW').value : 0;
+            const fD = $('dashboardFromDate').value, tD = $('dashboardToDate').value;
+            const fCW = $('dashboardFromCW').value ? +$('dashboardFromCW').value : 0;
+            const tCW = $('dashboardToCW').value ? +$('dashboardToCW').value : 0;
             $('btnClearDateRange').classList.toggle('hidden', !fD && !tD);
             $('btnClearCWRange').classList.toggle('hidden', !fCW && !tCW);
 
@@ -2102,14 +2102,14 @@
             try { localStorage.setItem(CFG.LAST_PROJ_KEY, String(pid)); } catch {}
             state.selectedIds.clear(); state.dirtyMap = {}; state.lastIdx = -1;
             state.dashExpandedCws.clear();
-            state.modeSearch = ''; if (\$('modeSearchInput')) \$('modeSearchInput').value = '';
+            state.modeSearch = ''; if ($('modeSearchInput')) $('modeSearchInput').value = '';
             await ensureChartJS();
 
             const numP = getParams(state.curProj).filter(p => p.type === 'number');
             $('trendParamSelect').innerHTML = '<option value="__ALL__">All Number Parameters</option>' + numP.map(p => `<option value="${esc(p.label)}">Focus: ${esc(p.label)}</option>`).join('');
             const opts = numP.map(p => `<option value="${esc(p.label)}">${esc(p.label)}</option>`).join('');
-            \$('scatterXSelect').innerHTML = opts; \$('scatterYSelect').innerHTML = opts;
-            if (numP.length) { \$('trendParamSelect').value = numP[0].label; \$('scatterXSelect').value = numP[0].label; $('scatterYSelect').value = (numP[1]||numP[0]).label; }
+            $('scatterXSelect').innerHTML = opts; $('scatterYSelect').innerHTML = opts;
+            if (numP.length) { $('trendParamSelect').value = numP[0].label; $('scatterXSelect').value = numP[0].label; $('scatterYSelect').value = (numP[1]||numP[0]).label; }
 
             const { data, error } = await sb.from('ng_records').select('*').eq('project_id', pid).order('recorded_date').order('recorded_time');
             if (error) return showAlert('Load error: ' + error.message, 'error');
@@ -2137,18 +2137,18 @@
                 if (prefs.ngGroup) $('ngGroupSelect').value = prefs.ngGroup;
                 if (typeof prefs.toggleNgRateOverlay === 'boolean') $('toggleNgRateOverlay').checked = prefs.toggleNgRateOverlay;
                 if (prefs.trendGroup) $('trendGroupSelect').value = prefs.trendGroup;
-                if (prefs.trendParam && [...\$('trendParamSelect').options].some(o => o.value === prefs.trendParam)) \$('trendParamSelect').value = prefs.trendParam;
+                if (prefs.trendParam && [...$('trendParamSelect').options].some(o => o.value === prefs.trendParam)) $('trendParamSelect').value = prefs.trendParam;
                 $('inputLSL').value = prefs.inputLSL ?? '';
                 $('inputUSL').value = prefs.inputUSL ?? '';
-                if (prefs.scatterX && [...\$('scatterXSelect').options].some(o => o.value === prefs.scatterX)) \$('scatterXSelect').value = prefs.scatterX;
-                if (prefs.scatterY && [...\$('scatterYSelect').options].some(o => o.value === prefs.scatterY)) \$('scatterYSelect').value = prefs.scatterY;
+                if (prefs.scatterX && [...$('scatterXSelect').options].some(o => o.value === prefs.scatterX)) $('scatterXSelect').value = prefs.scatterX;
+                if (prefs.scatterY && [...$('scatterYSelect').options].some(o => o.value === prefs.scatterY)) $('scatterYSelect').value = prefs.scatterY;
             } else {
                 state.selectedModes = new Set(state.allModes);
                 state.hiddenActionIds = new Set();
-                \$('dashboardDateFilter').value = 'all'; \$('dashboardFromDate').value = ''; $('dashboardToDate').value = '';
-                \$('dashboardFromCW').value = ''; \$('dashboardToCW').value = ''; $('dashBenchmarkInput').value = '';
-                \$('ngGroupSelect').value = 'weekly'; \$('toggleNgRateOverlay').checked = true; $('trendGroupSelect').value = 'raw';
-                \$('inputLSL').value = ''; \$('inputUSL').value = '';
+                $('dashboardDateFilter').value = 'all'; $('dashboardFromDate').value = ''; $('dashboardToDate').value = '';
+                $('dashboardFromCW').value = ''; $('dashboardToCW').value = ''; $('dashBenchmarkInput').value = '';
+                $('ngGroupSelect').value = 'weekly'; $('toggleNgRateOverlay').checked = true; $('trendGroupSelect').value = 'raw';
+                $('inputLSL').value = ''; $('inputUSL').value = '';
             }
 
             renderModeDropdown();
@@ -2181,7 +2181,7 @@
                         state.monModeFilterActive = false;
                         state.monModeSearch = '';
                         state.monExpandedCws.clear();
-                        if (\$('monModeSearchInput')) \$('monModeSearchInput').value = '';
+                        if ($('monModeSearchInput')) $('monModeSearchInput').value = '';
                         $('monDataStatus').textContent = `✅ ${state.monData.length.toLocaleString()} rekod dimuatkan daripada "${file.name}" [Sheet: ${parsed.sheetName} • Baris ${parsed.headerRowNum}]`;
                         renderMonitoringSlicers();
                         renderMonitoringChart();
@@ -2242,7 +2242,7 @@
             },
             toggleSection(wrapId, hintId) {
                 const el = $(wrapId), hidden = el.classList.toggle('hidden');
-                if (\$(hintId)) \$(hintId).textContent = hidden ? 'Double-click untuk papar ▾' : 'Double-click untuk sembunyi ▴';
+                if ($(hintId)) $(hintId).textContent = hidden ? 'Double-click untuk papar ▾' : 'Double-click untuk sembunyi ▴';
             },
             toggleActionVisibility(aid, checked) {
                 const id = String(aid);
@@ -2260,7 +2260,7 @@
                 state.monModeFilterActive = false;
                 state.monModeSearch = '';
                 state.monExpandedCws.clear();
-                if (\$('monModeSearchInput')) \$('monModeSearchInput').value = '';
+                if ($('monModeSearchInput')) $('monModeSearchInput').value = '';
                 $('monModeDropdownMenu')?.classList.add('hidden');
                 $('monBenchmarkInput').value = '';
                 $('monGroupSelect').value = 'date';
@@ -2333,13 +2333,13 @@
                 state.selectedModes = new Set(state.allModes);
                 state.hiddenActionIds = new Set();
                 state.dashExpandedCws.clear();
-                state.modeSearch = ''; if (\$('modeSearchInput')) \$('modeSearchInput').value = '';
-                \$('dashboardDateFilter').value = 'all'; \$('dashboardFromDate').value = ''; $('dashboardToDate').value = '';
-                \$('dashboardFromCW').value = ''; \$('dashboardToCW').value = ''; $('dashBenchmarkInput').value = '';
-                \$('ngGroupSelect').value = 'weekly'; \$('toggleNgRateOverlay').checked = true; $('trendGroupSelect').value = 'raw';
-                \$('inputLSL').value = ''; \$('inputUSL').value = '';
+                state.modeSearch = ''; if ($('modeSearchInput')) $('modeSearchInput').value = '';
+                $('dashboardDateFilter').value = 'all'; $('dashboardFromDate').value = ''; $('dashboardToDate').value = '';
+                $('dashboardFromCW').value = ''; $('dashboardToCW').value = ''; $('dashBenchmarkInput').value = '';
+                $('ngGroupSelect').value = 'weekly'; $('toggleNgRateOverlay').checked = true; $('trendGroupSelect').value = 'raw';
+                $('inputLSL').value = ''; $('inputUSL').value = '';
                 const numP = getParams(state.curProj).filter(p => p.type === 'number');
-                if (numP.length) { \$('trendParamSelect').value = numP[0].label; \$('scatterXSelect').value = numP[0].label; $('scatterYSelect').value = (numP[1]||numP[0]).label; }
+                if (numP.length) { $('trendParamSelect').value = numP[0].label; $('scatterXSelect').value = numP[0].label; $('scatterYSelect').value = (numP[1]||numP[0]).label; }
                 else $('trendParamSelect').value = '__ALL__';
                 $('modeDropdownMenu').classList.add('hidden');
                 renderModeDropdown(); applyFilters();
