@@ -1148,15 +1148,32 @@
             $('monChartTitle').textContent = `${lineTxt} — ${procTxt}`;
             $('monTotalBadge').textContent = `${rows.length} NG`;
 
-            const dates = [...new Set(rows.map(r => r.date))].sort();
-            const modes = [...new Set(rows.map(r => r.ng))].sort();
-            const countsMap = {};
-            rows.forEach(r => { const k = `${r.date}|||${r.ng}`; countsMap[k] = (countsMap[k]||0) + 1; });
+            // Hitung kekerapan setiap NG Mode untuk mencari Top 10
+            const modeCounts = {};
+            rows.forEach(r => { modeCounts[r.ng] = (modeCounts[r.ng] || 0) + 1; });
+            const sortedModes = Object.keys(modeCounts).sort((a,b) => modeCounts[b] - modeCounts[a]);
+            const topModes = sortedModes.slice(0, 10);
+            const hasOthers = sortedModes.length > 10;
 
-            const ds = modes.map(m => ({
+            const dates = [...new Set(rows.map(r => r.date))].sort();
+            const countsMap = {};
+            rows.forEach(r => {
+                const m = topModes.includes(r.ng) ? r.ng : 'OTHERS';
+                const k = `${r.date}|||${m}`;
+                countsMap[k] = (countsMap[k]||0) + 1;
+            });
+
+            const ds = topModes.map(m => ({
                 type: 'bar', label: m, backgroundColor: getModeColor(m), borderRadius: 2,
                 data: dates.map(d => countsMap[`${d}|||${m}`] || 0)
             }));
+
+            if (hasOthers) {
+                ds.push({
+                    type: 'bar', label: 'OTHERS', backgroundColor: '#94a3b8', borderRadius: 2,
+                    data: dates.map(d => countsMap[`${d}|||OTHERS`] || 0)
+                });
+            }
             const bm = $('monBenchmarkInput')?.value;
             if (bm !== '' && !isNaN(bm) && dates.length) {
                 ds.push({ type: 'line', label: `Target (${bm})`, data: dates.map(() => +bm), borderColor: '#ef4444', borderWidth: 2, borderDash: [6,4], pointRadius: 0, order: 0 });
@@ -1558,7 +1575,7 @@
             $('statTopMode').textContent = `${topM} (${mc[topM]})`;
             $('statTopModePct').textContent = `${((mc[topM]/recs.length)*100).toFixed(1)}% of total NGs`;
             const insights = [`<b>Top Priority:</b> <b>${esc(topM)}</b> causes <b>${((mc[topM]/recs.length)*100).toFixed(0)}%</b> of defects.${om.defectRatePct!==null?` Overall NG Rate: <b>${om.defectRatePct.toFixed(2)}%</b>.`:''}`];
-            if (state.visibleActions.length) { const la = state.visibleActions.at(-1); insights.push(`<b>Latest Action (#${la.displayNum} ${esc(la.title)}):</b> ${la.impactSummary}`); }
+            if (state.visibleActions.length) { const la = state.visibleActions.at(-1); insights.push("<b>Latest Action (#" + la.displayNum + " " + esc(la.title) + "):</b> " + la.impactSummary); }
             $('insightList').innerHTML = insights.map(i => `<li>${i}</li>`).join('');
             renderCharts(); renderTables(params, recs, mc);
         }
