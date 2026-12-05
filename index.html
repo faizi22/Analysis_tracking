@@ -841,6 +841,74 @@
             return { hdrIdx: bestIdx, score: bestScore, startRow: range.s.r };
         }
 
+        function pickMonitoringData(wb) {
+            let best = null;
+            for (const name of wb.SheetNames) {
+                const ws = wb.Sheets[name];
+                const info = findHeaderRowInSheet(ws);
+                const nameBonus = /raw.?data|ng.?data|ng.?logs/i.test(name) ? 3 : 0;
+                const totalScore = info.score + nameBonus;
+                if (!best || totalScore > best.totalScore) {
+                    best = { name, ws, ...info, totalScore };
+                }
+            }
+            if (!best || !best.ws || !best.ws['!ref']) return null;
+
+            const ws = best.ws;
+            const range = XLSX.utils.decode_range(ws['!ref']);
+            const startRow = best.startRow + best.hdrIdx;
+
+            // Read the header row to find column letters/indices
+            const headers = [];
+            for (let c = range.s.c; c <= range.e.c; c++) {
+                const cell = ws[XLSX.utils.encode_cell({ r: startRow, c: c })];
+                headers.push(cell ? String(cell.v).trim() : "");
+            }
+
+            const lookup = {};
+            headers.forEach((h, idx) => { if (h) lookup[normKey(h)] = range.s.c + idx; });
+            const findColIdx = aliases => {
+                for (let a of aliases) {
+                    const idx = lookup[normKey(a)];
+                    if (idx !== undefined) return idx;
+                }
+                return null;
+            };
+
+            const colDate = findColIdx(['Shift Date', 'Date', 'Key-in Date', 'Recorded_Date', 'Tarikh']);
+            const colLine = findColIdx(['Line']);
+            const colProc = findColIdx(['Process', 'NG Category']);
+            const colNg = findColIdx(['NG Content', 'NG_Mode', 'NG Mode', 'Defect', 'Defect_Mode', 'NG Category']);
+            const colCw = findColIdx(['CW', 'Week']);
+            const colCat = findColIdx(['CATEGORY', 'Category', 'Type']);
+
+            if (colNg === null) return null;
+
+            const monData = [];
+            for (let r = startRow + 1; r <= range.e.r; r++) {
+                // Read ONLY required cells for this row (Massive 10x memory/CPU saving!)
+                const ngCell = ws[XLSX.utils.encode_cell({ r: r, c: colNg })];
+                const ngVal = ngCell ? String(ngCell.v).trim() : '';
+                if (!ngVal) continue; // Skip empty NG rows quickly
+
+                const dateCell = colDate !== null ? ws[XLSX.utils.encode_cell({ r: r, c: colDate })] : null;
+                const lineCell = colLine !== null ? ws[XLSX.utils.encode_cell({ r: r, c: colLine })] : null;
+                const procCell = colProc !== null ? ws[XLSX.utils.encode_cell({ r: r, c: colProc })] : null;
+                const cwCell = colCw !== null ? ws[XLSX.utils.encode_cell({ r: r, c: colCw })] : null;
+                const catCell = colCat !== null ? ws[XLSX.utils.encode_cell({ r: r, c: colCat })] : null;
+
+                const d = parseExcelDate(dateCell ? dateCell.v : '');
+                const line = lineCell ? String(lineCell.v).trim() : '';
+                const proc = procCell ? String(procCell.v).trim() : '';
+                const cw = cwCell && +cwCell.v > 0 ? +cwCell.v : getWeekInfo(d).cwNum;
+                const cat = inferCategory(line, proc, catCell ? catCell.v : '');
+
+                monData.push({ date: d, line, proc, ng: ngVal, cw, cat });
+            }
+            return { sheetName: best.name, headerRowNum: startRow + 1, monData };
+        }
+
+
         function pickDataSheet(wb) {
             let best = null;
             for (const name of wb.SheetNames) {
@@ -1905,45 +1973,38 @@
         $('monFileInput').onchange = async e => {
             const file = e.target.files?.[0]; if (!file) return;
             $('monDataStatus').textContent = '⏳ Membaca fail database YC...';
-            await Promise.all([ensureXLSX(), ensureChartJS()]);
-            const reader = new FileReader();
-            reader.onload = evt => {
-                try {
-                    const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array', cellFormula: false, cellHTML: false, cellText: false, cellDates: true });
-                    const { name: sheetName, rows, headerRowNum } = pickDataSheet(wb);
-                    if (!rows.length) return showAlert(`Sheet "${sheetName}" kosong.`, 'error');
-                    const headers = Object.keys(rows[0]), lookup = {};
-                    headers.forEach(h => lookup[normKey(h)] = h);
-                    const findCol = aliases => aliases.map(a => lookup[normKey(a)]).find(Boolean) || null;
-                    const cDate = findCol(['Shift Date', 'Date', 'Key-in Date', 'Recorded_Date', 'Tarikh']);
-                    const cLine = findCol(['Line']);
-                    const cProc = findCol(['Process', 'NG Category']);
-                    const cNg = findCol(['NG Content', 'NG_Mode', 'NG Mode', 'Defect', 'Defect_Mode', 'NG Category']);
-                    const cCw = findCol(['CW', 'Week']);
-                    const cCat = findCol(['CATEGORY', 'Category', 'Type']);
-
-                    if (!cNg) {
-                        $('monDataStatus').textContent = `❌ Kolum "NG Content" tidak dijumpai di Sheet "${sheetName}" (Baris ${headerRowNum}).`;
-                        return showAlert(`Kolum NG tidak dijumpai. Kolum dikesan: ${headers.slice(0, 10).join(', ')}`, 'error');
+            
+            // Gunakan setTimeout untuk memberikan laluan kepada UI melukis status "⏳ Membaca..." sebelum memulakan parsing berat
+            setTimeout(async () => {
+                await Promise.all([ensureXLSX(), ensureChartJS()]);
+                const reader = new FileReader();
+                reader.onload = evt => {
+                    try {
+                        const wb = XLSX.read(new Uint8Array(evt.target.result), { 
+                            type: 'array',
+                            cellFormula: false,
+                            cellHTML: false,
+                            cellText: false,
+                            cellDates: true
+                        });
+                        
+                        const parsed = pickMonitoringData(wb);
+                        if (!parsed || !parsed.monData || !parsed.monData.length) {
+                            $('monDataStatus').textContent = '❌ Tiada data ditemui atau format kolum tidak sepadan.';
+                            return showAlert('Kolum "NG Content" tidak dijumpai atau sheet kosong.', 'error');
+                        }
+                        
+                        state.monData = parsed.monData;
+                        Object.values(state.monSel).forEach(s => s.clear());
+                        $('monDataStatus').textContent = `✅ ${state.monData.length.toLocaleString()} rekod dimuatkan daripada "${file.name}" [Sheet: ${parsed.sheetName} • Baris ${parsed.headerRowNum}]`;
+                        renderMonitoringSlicers(); renderMonitoringChart();
+                    } catch (err) { 
+                        $('monDataStatus').textContent = '❌ Ralat membaca fail.';
+                        showAlert('Ralat fail Monitoring: ' + err.message, 'error'); 
                     }
-
-                    state.monData = [];
-                    rows.forEach(r => {
-                        const d = parseExcelDate(cDate ? r[cDate] : '');
-                        const line = String(cLine ? r[cLine] : '').trim();
-                        const proc = String(cProc ? r[cProc] : '').trim();
-                        const ng = String(cNg ? r[cNg] : '').trim();
-                        if (!ng) return;
-                        const cw = cCw && +r[cCw] > 0 ? +r[cCw] : getWeekInfo(d).cwNum;
-                        const cat = inferCategory(line, proc, cCat ? r[cCat] : '');
-                        state.monData.push({ date: d, line, proc, ng, cw, cat });
-                    });
-                    Object.values(state.monSel).forEach(s => s.clear());
-                    $('monDataStatus').textContent = `✅ ${state.monData.length.toLocaleString()} rekod dimuatkan daripada "${file.name}" [Sheet: ${sheetName} • Baris ${headerRowNum}]`;
-                    renderMonitoringSlicers(); renderMonitoringChart();
-                } catch (err) { showAlert('Ralat fail Monitoring: ' + err.message, 'error'); }
-            };
-            reader.readAsArrayBuffer(file);
+                };
+                reader.readAsArrayBuffer(file);
+            }, 100);
         };
 
         $('adminForm').onsubmit = async e => {
