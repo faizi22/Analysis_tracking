@@ -772,7 +772,7 @@
             projects: [], rawRecs: [], actions: [], filtered: [], filteredActions: [], visibleActions: [],
             curProj: null, modeCounts: {}, allModes: [], selectedModes: new Set(), modeSearch: '',
             hiddenActionIds: new Set(),
-            dashExpandedCws: new Set(), dashStackMeta: [], dashTargets: { daily: '', weekly: '' }, logsPage: 1,
+            dashExpandedCws: new Set(), dashStackMeta: [], dashTargets: { daily: '', weekly: '' }, logsPage: 1, dashReqId: 0,
             excelRows: [], excelNewModes: [], excelSlot: '',
             editProjId: null, editActId: null, modalNgId: null, rmReport: false,
             selectedIds: new Set(), lastIdx: -1, inlineEdit: false, dirtyMap: {},
@@ -2255,29 +2255,34 @@
 
         async function loadDashboard(pid) {
             if (!sb) return;
-            state.curProj = state.projects.find(p => String(p.id) === String(pid));
-            if (!state.curProj) return;
+            const reqId = ++state.dashReqId;
+            const proj = state.projects.find(p => String(p.id) === String(pid));
+            if (!proj) return;
+            state.curProj = proj;
             try { localStorage.setItem(CFG.LAST_PROJ_KEY, String(pid)); } catch {}
             state.selectedIds.clear(); state.dirtyMap = {}; state.lastIdx = -1;
-            state.dashExpandedCws.clear();
+            state.dashExpandedCws.clear(); state.logsPage = 1;
             state.modeSearch = ''; if ($('modeSearchInput')) $('modeSearchInput').value = '';
             await ensureChartJS();
-
-            const numP = getParams(state.curProj).filter(p => p.type === 'number');
-            $('trendParamSelect').innerHTML = '<option value="__ALL__">All Number Parameters</option>' + numP.map(p => `<option value="${esc(p.label)}">Focus: ${esc(p.label)}</option>`).join('');
-            const opts = numP.map(p => `<option value="${esc(p.label)}">${esc(p.label)}</option>`).join('');
-            $('scatterXSelect').innerHTML = opts; $('scatterYSelect').innerHTML = opts;
-            if (numP.length) { $('trendParamSelect').value = numP[0].label; $('scatterXSelect').value = numP[0].label; $('scatterYSelect').value = (numP[1]||numP[0]).label; }
+            if (reqId !== state.dashReqId) return;
 
             let data = [], from = 0;
             while (true) {
                 const { data: chunk, error } = await sb.from('ng_records').select('*').eq('project_id', pid).order('recorded_date').order('recorded_time').range(from, from + 999);
+                if (reqId !== state.dashReqId) return;
                 if (error) return showAlert('Load error: ' + error.message, 'error');
                 if (!chunk || !chunk.length) break;
                 data.push(...chunk);
                 if (chunk.length < 1000) break;
                 from += 1000;
             }
+            if (reqId !== state.dashReqId) return;
+
+            const numP = getParams(state.curProj).filter(p => p.type === 'number');
+            $('trendParamSelect').innerHTML = '<option value="__ALL__">All Number Parameters</option>' + numP.map(p => `<option value="${esc(p.label)}">Focus: ${esc(p.label)}</option>`).join('');
+            const opts = numP.map(p => `<option value="${esc(p.label)}">${esc(p.label)}</option>`).join('');
+            $('scatterXSelect').innerHTML = opts; $('scatterYSelect').innerHTML = opts;
+            if (numP.length) { $('trendParamSelect').value = numP[0].label; $('scatterXSelect').value = numP[0].label; $('scatterYSelect').value = (numP[1]||numP[0]).label; }
             state.rawRecs = []; state.actions = [];
             (data || []).forEach(r => {
                 const pv = r.parameter_values || {};
