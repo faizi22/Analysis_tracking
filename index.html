@@ -1216,9 +1216,14 @@
             }
         }
         async function deleteByIds(ids) {
+            let deletedCount = 0;
             for (let i = 0; i < ids.length; i += 100) {
-                const { error } = await sb.from('ng_records').delete().in('id', ids.slice(i, i + 100));
+                const { data, error } = await sb.from('ng_records').delete().in('id', ids.slice(i, i + 100)).select('id');
                 if (error) throw error;
+                deletedCount += (data || []).length;
+            }
+            if (ids.length > 0 && deletedCount === 0) {
+                throw new Error('Supabase menyekat padaman (RLS Policy). Sila aktifkan polisi DELETE pada jadual ng_records.');
             }
         }
 
@@ -2095,8 +2100,8 @@
                     const pCells = params.map(p => `<td class="p-1"><input type="${p.type==='text'?'text':'number'}" ${p.type==='text'?'':'step="any"'} value="${esc(v[p.label]??'')}" oninput="app.editCell('${rid}','param',this.value,'${esc(p.label)}','${p.type}')" class="inp py-1 px-1.5 text-xs w-24"></td>`).join('');
                     return `<tr id="row_${rid}" class="${bg}">
                         <td class="p-2"><input type="checkbox" ${chk} onclick="app.clickRowChk(event,'${rid}',${idx})" class="rounded cursor-pointer"></td>
-                        <td class="p-1"><input type="date" value="${esc(cur.recorded_date)}" onchange="app.editCell('${rid}','recorded_date',this.value)" class="inp py-1 px-1.5 text-xs"></td>
-                        <td class="p-1"><input type="time" step="1" value="${esc(cur.recorded_time)}" onchange="app.editCell('${rid}','recorded_time',this.value)" class="inp py-1 px-1.5 text-xs"></td>
+                        <td class="p-1"><input type="date" value="${esc(cur.recorded_date)}" oninput="app.editCell('${rid}','recorded_date',this.value)" onchange="app.editCell('${rid}','recorded_date',this.value)" class="inp py-1 px-1.5 text-xs"></td>
+                        <td class="p-1"><input type="time" step="1" value="${esc(cur.recorded_time)}" oninput="app.editCell('${rid}','recorded_time',this.value)" onchange="app.editCell('${rid}','recorded_time',this.value)" class="inp py-1 px-1.5 text-xs"></td>
                         <td class="p-1"><input type="text" value="${esc(cur.operator_name)}" oninput="app.editCell('${rid}','operator_name',this.value)" class="inp py-1 px-1.5 text-xs w-24"></td>
                         <td class="p-1"><select onchange="app.editCell('${rid}','ng_mode',this.value)" class="inp py-1 px-1.5 text-xs font-semibold text-red-700">${mOpts}</select></td>
                         ${pCells}
@@ -2721,15 +2726,22 @@
                 const entries = Object.entries(state.dirtyMap); if (!entries.length) return;
                 const btn = $('btnSaveInlineAll'); btn.disabled = true; btn.textContent = 'Menyimpan...';
                 try {
-                    await batchRun(entries, ([id, d]) => sb.from('ng_records').update({ recorded_date: d.recorded_date, recorded_time: d.recorded_time, operator_name: d.operator_name.trim() || 'Operator', ng_mode: d.ng_mode, parameter_values: d.parameter_values, remarks: d.remarks.trim() || null }).eq('id', id));
-                    state.dirtyMap = {}; showAlert(`Berjaya simpan ${entries.length} rekod!`); await loadDashboard(state.curProj.id);
+                    let updated = 0;
+                    await batchRun(entries, async ([id, d]) => {
+                        const res = await sb.from('ng_records').update({ recorded_date: d.recorded_date, recorded_time: d.recorded_time, operator_name: d.operator_name.trim() || 'Operator', ng_mode: d.ng_mode, parameter_values: d.parameter_values, remarks: d.remarks.trim() || null }).eq('id', id).select('id');
+                        if (!res.error) updated += (res.data || []).length;
+                        return res;
+                    });
+                    if (updated === 0) throw new Error('Supabase menyekat kemas kini (RLS Policy). Sila aktifkan polisi UPDATE pada jadual ng_records.');
+                    state.dirtyMap = {}; showAlert(`Berjaya simpan ${updated} rekod!`); await loadDashboard(state.curProj.id);
                 } catch (err) { showAlert('Ralat simpan: ' + err.message, 'error'); updateInlineUI(); }
             },
             async deleteNg(rid) {
                 if (!confirm('Padam rekod NG ini?')) return;
                 try {
-                    const { error } = await sb.from('ng_records').delete().eq('id', rid);
+                    const { data, error } = await sb.from('ng_records').delete().eq('id', rid).select('id');
                     if (error) throw error;
+                    if (!data || !data.length) throw new Error('Supabase menyekat padaman (RLS Policy). Sila aktifkan polisi DELETE pada jadual ng_records.');
                     const idStr = String(rid);
                     state.rawRecs = state.rawRecs.filter(r => String(r.id) !== idStr);
                     state.selectedIds.delete(idStr);
