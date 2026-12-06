@@ -2727,20 +2727,43 @@
             },
             async deleteNg(rid) {
                 if (!confirm('Padam rekod NG ini?')) return;
-                await sb.from('ng_records').delete().eq('id', rid);
-                showAlert('Rekod dipadam.'); loadDashboard(state.curProj.id);
+                try {
+                    const { error } = await sb.from('ng_records').delete().eq('id', rid);
+                    if (error) throw error;
+                    const idStr = String(rid);
+                    state.rawRecs = state.rawRecs.filter(r => String(r.id) !== idStr);
+                    state.selectedIds.delete(idStr);
+                    delete state.dirtyMap[idStr];
+                    applyFilters();
+                    showAlert('Rekod dipadam.');
+                    await loadDashboard(state.curProj.id);
+                } catch (err) { showAlert('Ralat padam rekod: ' + err.message, 'error'); }
             },
             async bulkDeleteSelected() {
                 const ids = [...state.selectedIds]; if (!ids.length) return;
                 if (!confirm(`Padam ${ids.length} rekod yang dipilih secara serentak?`)) return;
-                await deleteByIds(ids); state.selectedIds.clear();
-                showAlert(`${ids.length} rekod dipadam.`); loadDashboard(state.curProj.id);
+                try {
+                    await deleteByIds(ids);
+                    const delSet = new Set(ids.map(String));
+                    state.rawRecs = state.rawRecs.filter(r => !delSet.has(String(r.id)));
+                    state.selectedIds.clear(); state.dirtyMap = {};
+                    applyFilters();
+                    showAlert(`${ids.length} rekod dipadam.`);
+                    await loadDashboard(state.curProj.id);
+                } catch (err) { showAlert('Ralat padam pukal: ' + err.message, 'error'); }
             },
             async deleteAllFiltered() {
                 const ids = state.filtered.map(r => r.id); if (!ids.length) return showAlert('Tiada rekod.', 'error');
                 if (!confirm(`AMARAN: Padam SEMUA ${ids.length} rekod dalam tapisan sekarang?`)) return;
-                await deleteByIds(ids); state.selectedIds.clear();
-                showAlert(`Kesemua ${ids.length} rekod ditapis telah dipadam.`); loadDashboard(state.curProj.id);
+                try {
+                    await deleteByIds(ids);
+                    const delSet = new Set(ids.map(String));
+                    state.rawRecs = state.rawRecs.filter(r => !delSet.has(String(r.id)));
+                    state.selectedIds.clear(); state.dirtyMap = {};
+                    applyFilters();
+                    showAlert(`Kesemua ${ids.length} rekod ditapis telah dipadam.`);
+                    await loadDashboard(state.curProj.id);
+                } catch (err) { showAlert('Ralat padam semua: ' + err.message, 'error'); }
             }
         };
 
