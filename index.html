@@ -1223,7 +1223,7 @@
                 deletedCount += (data || []).length;
             }
             if (ids.length > 0 && deletedCount === 0) {
-                throw new Error('Supabase menyekat padaman (RLS Policy). Sila aktifkan polisi DELETE pada jadual ng_records.');
+                throw new Error('Supabase menyekat padaman (RLS Policy).');
             }
         }
 
@@ -2235,8 +2235,15 @@
             $('scatterXSelect').innerHTML = opts; $('scatterYSelect').innerHTML = opts;
             if (numP.length) { $('trendParamSelect').value = numP[0].label; $('scatterXSelect').value = numP[0].label; $('scatterYSelect').value = (numP[1]||numP[0]).label; }
 
-            const { data, error } = await sb.from('ng_records').select('*').eq('project_id', pid).order('recorded_date').order('recorded_time');
-            if (error) return showAlert('Load error: ' + error.message, 'error');
+            let data = [], from = 0;
+            while (true) {
+                const { data: chunk, error } = await sb.from('ng_records').select('*').eq('project_id', pid).order('recorded_date').order('recorded_time').range(from, from + 999);
+                if (error) return showAlert('Load error: ' + error.message, 'error');
+                if (!chunk || !chunk.length) break;
+                data.push(...chunk);
+                if (chunk.length < 1000) break;
+                from += 1000;
+            }
             state.rawRecs = []; state.actions = [];
             (data || []).forEach(r => {
                 const pv = r.parameter_values || {};
@@ -2732,7 +2739,7 @@
                         if (!res.error) updated += (res.data || []).length;
                         return res;
                     });
-                    if (updated === 0) throw new Error('Supabase menyekat kemas kini (RLS Policy). Sila aktifkan polisi UPDATE pada jadual ng_records.');
+                    if (updated === 0) throw new Error('Supabase menyekat kemas kini (0 baris dikemas kini).');
                     state.dirtyMap = {}; showAlert(`Berjaya simpan ${updated} rekod!`); await loadDashboard(state.curProj.id);
                 } catch (err) { showAlert('Ralat simpan: ' + err.message, 'error'); updateInlineUI(); }
             },
@@ -2741,7 +2748,7 @@
                 try {
                     const { data, error } = await sb.from('ng_records').delete().eq('id', rid).select('id');
                     if (error) throw error;
-                    if (!data || !data.length) throw new Error('Supabase menyekat padaman (RLS Policy). Sila aktifkan polisi DELETE pada jadual ng_records.');
+                    if (!data || !data.length) throw new Error('Supabase menyekat padaman (0 baris dipadam).');
                     const idStr = String(rid);
                     state.rawRecs = state.rawRecs.filter(r => String(r.id) !== idStr);
                     state.selectedIds.delete(idStr);
@@ -2910,15 +2917,19 @@
                     if (!isBulk || inp.value.trim() !== '') pUps[inp.dataset.lbl] = inp.dataset.type === 'text' ? inp.value.trim() : +inp.value;
                 });
                 const targets = isBulk ? state.rawRecs.filter(r => state.selectedIds.has(String(r.id))) : state.rawRecs.filter(r => String(r.id) === String(state.modalNgId));
-                await batchRun(targets, rec => {
+                let updated = 0;
+                await batchRun(targets, async rec => {
                     const pv = { ...(rec.parameter_values || {}), ...pUps };
                     if (!isBulk || out !== '') { if (+out > 0) pv._total_output = +out; else delete pv._total_output; }
                     const payload = { parameter_values: pv };
                     if (d) payload.recorded_date = d; if (t) payload.recorded_time = t; if (op) payload.operator_name = op; if (md) payload.ng_mode = md;
                     if (!isBulk || rem !== '') payload.remarks = rem || null;
-                    return sb.from('ng_records').update(payload).eq('id', rec.id);
+                    const res = await sb.from('ng_records').update(payload).eq('id', rec.id).select('id');
+                    if (!res.error) updated += (res.data || []).length;
+                    return res;
                 });
-                showAlert(`Berjaya kemas kini ${targets.length} rekod!`);
+                if (targets.length > 0 && updated === 0) throw new Error('Supabase menyekat kemas kini (0 baris dikemas kini).');
+                showAlert(`Berjaya kemas kini ${updated} rekod!`);
                 app.closeNgModal(); state.selectedIds.clear(); await loadDashboard(state.curProj.id);
             } catch (err) { showAlert('Ralat kemas kini: ' + err.message, 'error'); }
             finally { btn.disabled = false; btn.textContent = '💾 Save Changes'; }
