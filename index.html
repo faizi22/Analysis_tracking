@@ -1041,9 +1041,14 @@
             const mc = {}; dayRecs.forEach(r => { mc[r.ng_mode] = (mc[r.ng_mode] || 0) + 1; });
             const topMode = Object.keys(mc).sort((a,b) => mc[b] - mc[a])[0] || '-';
             const wi = getWeekInfo(latestDate);
+            const meta = getProjMeta(state.curProj);
             const msg = [
                 `🚨 <b>ALERT: DAILY TARGET TIDAK DICAPAI</b>`,
-                `📌 <b>Project:</b> ${esc(state.curProj.project_title || 'Project')}`,
+                `🏷️ <b>Theme:</b> ${esc(meta.theme || '-')}`,
+                `📌 <b>Project / Machine:</b> ${esc(state.curProj.project_title || 'Project')}`,
+                `🏭 <b>Line:</b> ${meta.line ? `Line ${esc(meta.line)}` : '-'}`,
+                `⚙️ <b>Process [PN]:</b> ${esc(meta.process || '-')}`,
+                `📂 <b>Category:</b> ${esc(meta.category || '-')}`,
                 `📅 <b>Tarikh:</b> ${fmtDate(latestDate)} (${wi.cw})`,
                 `❌ <b>Daily NG:</b> ${dayCount} unit (Target: ${dailyTarget})`,
                 `🔍 <b>Top NG Mode:</b> ${esc(topMode)} (${mc[topMode] || 0})`
