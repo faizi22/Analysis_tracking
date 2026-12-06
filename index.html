@@ -383,6 +383,14 @@
                             <tbody id="recordsTableBody" class="divide-y divide-zinc-100"><tr><td colspan="7" class="p-4 text-center text-zinc-400">Select a project to view records.</td></tr></tbody>
                         </table>
                     </div>
+                    <div id="logsPaginationBar" class="hidden px-4 py-2 bg-zinc-50 border-t border-zinc-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span id="logsPageInfo" class="text-zinc-600 font-medium"></span>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" id="btnLogsPrev" onclick="app.changeLogsPage(-1)" class="btn btn-soft py-1 px-2.5">◀ Prev</button>
+                            <span id="logsPageNum" class="font-bold text-zinc-800 px-2">1 / 1</span>
+                            <button type="button" id="btnLogsNext" onclick="app.changeLogsPage(1)" class="btn btn-soft py-1 px-2.5">Next ▶</button>
+                        </div>
+                    </div>
                 </div>
             </div>
         </section>
@@ -737,6 +745,7 @@
             PREFS_KEY: 'ng_tracker_dash_prefs_v2',
             TG_KEY: 'ng_tracker_telegram_cfg_v1',
             TG_SENT_KEY: 'ng_tracker_telegram_sent_v1',
+            LOGS_PAGE_SIZE: 100,
             LAST_PROJ_KEY: 'ng_tracker_last_dash_proj',
             THEMES_KEY: 'ng_tracker_custom_themes_v1',
             DEFAULT_THEMES: ['Disposal - YC Reduction', 'FTT', 'OEE - Downtime'],
@@ -763,7 +772,7 @@
             projects: [], rawRecs: [], actions: [], filtered: [], filteredActions: [], visibleActions: [],
             curProj: null, modeCounts: {}, allModes: [], selectedModes: new Set(), modeSearch: '',
             hiddenActionIds: new Set(),
-            dashExpandedCws: new Set(), dashStackMeta: [], dashTargets: { daily: '', weekly: '' },
+            dashExpandedCws: new Set(), dashStackMeta: [], dashTargets: { daily: '', weekly: '' }, logsPage: 1,
             excelRows: [], excelNewModes: [], excelSlot: '',
             editProjId: null, editActId: null, modalNgId: null, rmReport: false,
             selectedIds: new Set(), lastIdx: -1, inlineEdit: false, dirtyMap: {},
@@ -984,6 +993,7 @@
         function clearProjPrefs(pid) {
             try { const all = getAllPrefs(); delete all[String(pid)]; localStorage.setItem(CFG.PREFS_KEY, JSON.stringify(all)); } catch {}
         }
+        const debounce = (fn, ms = 180) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
         function syncDashTargetUI() {
             const grp = $('ngGroupSelect')?.value === 'daily' ? 'daily' : 'weekly';
             if ($('dashTargetLabel')) $('dashTargetLabel').textContent = grp === 'daily' ? '🎯 Daily Target:' : '🎯 Weekly Target:';
@@ -1179,7 +1189,9 @@
             const wi = getWeekInfo(d);
             if ($('monTodayBadge')) $('monTodayBadge').textContent = `${fmtDate(d)} • ${wi.cw}`;
         };
+        const _weekCache = {};
         const getWeekInfo = dStr => {
+            if (_weekCache[dStr]) return _weekCache[dStr];
             const d = new Date(`${dStr}T00:00:00`);
             if (isNaN(d)) return { cw: 'CW--', cwNum: 0, dayMonth: dStr, monthShort: '', weekMonthShort: '', weekSortKey: dStr, dayAxisLabel: dStr };
             const dayMonth = `${String(d.getDate()).padStart(2,'0')} ${CFG.MONTHS[d.getMonth()]}`, t = new Date(d.valueOf());
@@ -1188,7 +1200,7 @@
             t.setMonth(0, 1); if (t.getDay() !== 4) t.setMonth(0, 1 + ((4 - t.getDay()) + 7) % 7);
             const cwNum = 1 + Math.ceil((thu - t) / 604800000);
             const cw = `CW${String(cwNum).padStart(2,'0')}`;
-            return { cw, cwNum, dayMonth, monthShort: CFG.MONTHS[d.getMonth()], weekMonthShort: wm, weekSortKey: `${yr}-${cw}`, dayAxisLabel: `${dayMonth} • ${cw}` };
+            return (_weekCache[dStr] = { cw, cwNum, dayMonth, monthShort: CFG.MONTHS[d.getMonth()], weekMonthShort: wm, weekSortKey: `${yr}-${cw}`, dayAxisLabel: `${dayMonth} • ${cw}` });
         };
         const getParams = proj => (proj?.parameter_labels || []).map(x => typeof x === 'string' ? { label: x.trim(), type: 'number' } : x?.label ? { label: String(x.label).trim(), type: x.type === 'text' ? 'text' : 'number' } : null).filter(x => x?.label);
         const getProjMeta = proj => {
@@ -1878,6 +1890,7 @@
             const canvas = $(id); if (!canvas) return;
             Chart.getChart(canvas)?.destroy();
             state.charts[k]?.destroy();
+            cfg.options = { ...(cfg.options || {}), animation: false };
             state.charts[k] = new Chart(canvas.getContext('2d'), cfg);
         };
 
@@ -1939,7 +1952,8 @@
             if (bmVal !== '' && bmVal !== undefined && !isNaN(bmVal) && slots.length) {
                 stackDs.push({ type: 'line', label: `${bmKey === 'daily' ? 'Daily' : 'Weekly'} Target (${bmVal})`, data: slots.map(() => +bmVal), borderColor: '#dc2626', borderWidth: 2, borderDash: [6,4], pointRadius: 0, yAxisID: 'y', order: 0 });
             }
-            Object.keys(state.modeCounts).forEach(m => stackDs.push({ type: 'bar', label: m, backgroundColor: getModeColor(m), borderRadius: 3, yAxisID: 'y', data: slots.map(sl => sl.recs.filter(r => r.ng_mode === m).length) }));
+            const slotModeCounts = slots.map(sl => { const c = {}; sl.recs.forEach(r => { c[r.ng_mode] = (c[r.ng_mode] || 0) + 1; }); return c; });
+            Object.keys(state.modeCounts).forEach(m => stackDs.push({ type: 'bar', label: m, backgroundColor: getModeColor(m), borderRadius: 3, yAxisID: 'y', data: slotModeCounts.map(c => c[m] || 0) }));
 
             const stackMarkers = visActs.map(a => {
                 let xIdx = -1;
@@ -1996,13 +2010,14 @@
             const tDs = [];
             if (selP === '__ALL__' || !selP) {
                 $('specLimitInputs').classList.add('hidden');
-                numP.forEach((p, i) => tDs.push({ label: p.label, data: getS(p.label), borderColor: CFG.COLORS[i % CFG.COLORS.length], tension: .2, pointRadius: 3, pointHitRadius: 8, yAxisID: 'y' }));
+                const pr = xLbl.length > 300 ? 0 : 3;
+                numP.forEach((p, i) => tDs.push({ label: p.label, data: getS(p.label), borderColor: CFG.COLORS[i % CFG.COLORS.length], tension: .2, pointRadius: pr, pointHitRadius: 6, yAxisID: 'y' }));
             } else {
                 $('specLimitInputs').classList.remove('hidden');
                 const st = calcStats(state.filtered.map(r => r.parameter_values?.[selP])), sv = getS(selP);
                 const lsl = $('inputLSL').value !== '' ? +$('inputLSL').value : (st.n > 1 ? st.mean - 2*st.std : null);
                 const usl = $('inputUSL').value !== '' ? +$('inputUSL').value : (st.n > 1 ? st.mean + 2*st.std : null);
-                tDs.push({ label: selP, data: sv, borderColor: '#18181b', pointRadius: 4, pointHitRadius: 8, borderWidth: 2, tension: .15, yAxisID: 'y' });
+                tDs.push({ label: selP, data: sv, borderColor: '#18181b', pointRadius: xLbl.length > 300 ? 0 : 4, pointHitRadius: 6, borderWidth: 2, tension: .15, yAxisID: 'y' });
                 if (st.n) tDs.push({ label: `Avg (${st.mean.toFixed(2)})`, data: sv.map(() => st.mean), borderColor: '#10b981', borderDash: [4,4], pointRadius: 0, yAxisID: 'y' });
                 if (usl !== null) tDs.push({ label: `Max (${usl.toFixed(2)})`, data: sv.map(() => usl), borderColor: '#ef4444', borderDash: [6,4], pointRadius: 0, yAxisID: 'y' });
                 if (lsl !== null) tDs.push({ label: `Min (${lsl.toFixed(2)})`, data: sv.map(() => lsl), borderColor: '#f97316', borderDash: [6,4], pointRadius: 0, yAxisID: 'y' });
@@ -2068,20 +2083,23 @@
             btn.textContent = `💾 Simpan (${n})`; btn.disabled = !n;
         }
         function renderTables(params, recs, modeCounts) {
-            $('matrixHeaderRow').innerHTML = '<th class="p-3">NG Mode</th><th class="p-3">Count</th>' + params.map(p => `<th class="p-3">${p.type==='text'?'Top ':'Avg '}${esc(p.label)}</th>`).join('');
-            const modes = Object.keys(modeCounts).sort((a,b) => modeCounts[b] - modeCounts[a]);
-            if (!modes.length) $('matrixTableBody').innerHTML = `<tr><td colspan="${params.length+2}" class="p-4 text-center text-zinc-400">No data.</td></tr>`;
-            else {
-                const means = Object.fromEntries(params.filter(p => p.type==='number').map(p => [p.label, calcStats(recs.map(r => r.parameter_values?.[p.label])).mean]));
-                $('matrixTableBody').innerHTML = modes.map(m => {
-                    const mr = recs.filter(r => r.ng_mode === m);
-                    return `<tr class="hover:bg-zinc-50"><td class="p-3 font-bold">${esc(m)}</td><td class="p-3">${modeCounts[m]}</td>${params.map(p => {
-                        if (p.type === 'text') { const ts = calcTopText(mr.map(r => r.parameter_values?.[p.label])); return `<td class="p-3">${esc(ts.top)} ${ts.top!=='-'?`<span class="text-[10px] px-1 rounded bg-amber-50 text-amber-800">${ts.pct}%</span>`:''}</td>`; }
-                        const st = calcStats(mr.map(r => r.parameter_values?.[p.label])), base = means[p.label], diff = base ? ((st.mean - base)/Math.abs(base))*100 : 0;
-                        return `<td class="p-3">${st.mean.toFixed(2)} ${Math.abs(diff)>=5?`<span class="text-[10px] font-bold px-1 rounded bg-red-50 text-red-600">${diff>0?'+':''}${diff.toFixed(0)}%</span>`:''}</td>`;
-                    }).join('')}</tr>`;
-                }).join('');
+            if (!$('matrixBodyWrap')?.classList.contains('hidden')) {
+                $('matrixHeaderRow').innerHTML = '<th class="p-3">NG Mode</th><th class="p-3">Count</th>' + params.map(p => `<th class="p-3">${p.type==='text'?'Top ':'Avg '}${esc(p.label)}</th>`).join('');
+                const modes = Object.keys(modeCounts).sort((a,b) => modeCounts[b] - modeCounts[a]);
+                if (!modes.length) $('matrixTableBody').innerHTML = `<tr><td colspan="${params.length+2}" class="p-4 text-center text-zinc-400">No data.</td></tr>`;
+                else {
+                    const means = Object.fromEntries(params.filter(p => p.type==='number').map(p => [p.label, calcStats(recs.map(r => r.parameter_values?.[p.label])).mean]));
+                    $('matrixTableBody').innerHTML = modes.map(m => {
+                        const mr = recs.filter(r => r.ng_mode === m);
+                        return `<tr class="hover:bg-zinc-50"><td class="p-3 font-bold">${esc(m)}</td><td class="p-3">${modeCounts[m]}</td>${params.map(p => {
+                            if (p.type === 'text') { const ts = calcTopText(mr.map(r => r.parameter_values?.[p.label])); return `<td class="p-3">${esc(ts.top)} ${ts.top!=='-'?`<span class="text-[10px] px-1 rounded bg-amber-50 text-amber-800">${ts.pct}%</span>`:''}</td>`; }
+                            const st = calcStats(mr.map(r => r.parameter_values?.[p.label])), base = means[p.label], diff = base ? ((st.mean - base)/Math.abs(base))*100 : 0;
+                            return `<td class="p-3">${st.mean.toFixed(2)} ${Math.abs(diff)>=5?`<span class="text-[10px] font-bold px-1 rounded bg-red-50 text-red-600">${diff>0?'+':''}${diff.toFixed(0)}%</span>`:''}</td>`;
+                        }).join('')}</tr>`;
+                    }).join('');
+                }
             }
+            if ($('logsBodyWrap')?.classList.contains('hidden')) { updateSelectionUI(); updateInlineUI(); return; }
             const inl = state.inlineEdit;
             $('recordsTableHeader').innerHTML = inl
                 ? `<th class="p-2 w-8"><input type="checkbox" id="chkSelectAllLogs" class="rounded cursor-pointer"></th><th class="p-2">Date</th><th class="p-2">Time</th><th class="p-2">Operator</th><th class="p-2">NG Mode</th>${params.map(p=>`<th class="p-2">${esc(p.label)}</th>`).join('')}<th class="p-2">Output</th><th class="p-2">Remarks</th><th class="p-2"></th>`
@@ -2089,11 +2107,24 @@
             $('chkSelectAllLogs').onchange = e => app.selectAllFiltered(e.target.checked);
             if (!recs.length) {
                 $('recordsTableBody').innerHTML = `<tr><td colspan="${inl ? params.length+8 : 7}" class="p-4 text-center text-zinc-400">No records found.</td></tr>`;
+                $('logsPaginationBar')?.classList.add('hidden');
                 updateSelectionUI(); updateInlineUI(); return;
             }
+            const totalPages = Math.max(1, Math.ceil(recs.length / CFG.LOGS_PAGE_SIZE));
+            if (state.logsPage > totalPages) state.logsPage = totalPages;
+            if (state.logsPage < 1) state.logsPage = 1;
+            const startIdx = (state.logsPage - 1) * CFG.LOGS_PAGE_SIZE;
+            const endIdx = Math.min(recs.length, startIdx + CFG.LOGS_PAGE_SIZE);
+            if ($('logsPaginationBar')) {
+                $('logsPaginationBar').classList.toggle('hidden', recs.length <= CFG.LOGS_PAGE_SIZE);
+                $('logsPageInfo').textContent = `Memaparkan ${startIdx + 1}–${endIdx} daripada ${recs.length.toLocaleString()} rekod`;
+                $('logsPageNum').textContent = `${state.logsPage} / ${totalPages}`;
+                $('btnLogsPrev').disabled = state.logsPage <= 1;
+                $('btnLogsNext').disabled = state.logsPage >= totalPages;
+            }
             const allModes = [...new Set([...(state.curProj?.ng_modes || []), ...recs.map(r => r.ng_mode).filter(Boolean)])];
-            const rev = [...recs].reverse();
-            $('recordsTableBody').innerHTML = rev.map((r, idx) => {
+            const rev = [...recs].reverse().slice(startIdx, endIdx);
+            $('recordsTableBody').innerHTML = rev.map((r, localIdx) => { const idx = startIdx + localIdx;
                 const rid = String(r.id), chk = state.selectedIds.has(rid) ? 'checked' : '';
                 const cur = state.dirtyMap[rid] || { recorded_date: r.recorded_date, recorded_time: normTime(r.recorded_time), operator_name: r.operator_name, ng_mode: r.ng_mode, parameter_values: { ...(r.parameter_values||{}) }, remarks: r.remarks || '' };
                 const v = cur.parameter_values || {};
@@ -2383,6 +2414,13 @@
             toggleSection(wrapId, hintId) {
                 const el = $(wrapId), hidden = el.classList.toggle('hidden');
                 if ($(hintId)) $(hintId).textContent = hidden ? 'Double-click untuk papar ▾' : 'Double-click untuk sembunyi ▴';
+                if (!hidden && state.curProj && (wrapId === 'logsBodyWrap' || wrapId === 'matrixBodyWrap')) {
+                    renderTables(getParams(state.curProj), state.filtered, state.modeCounts);
+                }
+            },
+            changeLogsPage(delta) {
+                state.logsPage += delta;
+                if (state.curProj) renderTables(getParams(state.curProj), state.filtered, state.modeCounts);
             },
             toggleActionVisibility(aid, checked) {
                 const id = String(aid);
@@ -2832,18 +2870,18 @@
         $('btnClearDateRange').onclick = () => { $('dashboardDateFilter').value = 'all'; $('dashboardFromDate').value = ''; $('dashboardToDate').value = ''; saveDashPrefs(); applyFilters(); };
         ['dashboardFromCW','dashboardToCW'].forEach(id => $(id).onchange = () => { saveDashPrefs(); applyFilters(); });
         $('btnClearCWRange').onclick = () => { $('dashboardFromCW').value = ''; $('dashboardToCW').value = ''; saveDashPrefs(); applyFilters(); };
-        $('dashBenchmarkInput').oninput = () => {
+        $('dashBenchmarkInput').oninput = debounce(() => {
             const grp = $('ngGroupSelect').value === 'daily' ? 'daily' : 'weekly';
             state.dashTargets[grp] = $('dashBenchmarkInput').value;
             saveDashPrefs(); renderCharts();
             if (grp === 'daily') checkDailyTargetTelegram();
-        };
+        }, 180);
         ['ngGroupSelect','toggleNgRateOverlay','trendGroupSelect','trendParamSelect','scatterXSelect','scatterYSelect'].forEach(id => $(id).onchange = () => {
             if (id === 'ngGroupSelect') { state.dashExpandedCws.clear(); syncDashTargetUI(); }
             saveDashPrefs();
             if (id === 'trendParamSelect') updateDashboard(); else renderCharts();
         });
-        ['inputLSL','inputUSL'].forEach(id => $(id).oninput = () => { saveDashPrefs(); renderCharts(); });
+        ['inputLSL','inputUSL'].forEach(id => $(id).oninput = debounce(() => { saveDashPrefs(); renderCharts(); }, 180));
         $('adminLineSelect').onchange = function() { onAdminLineChange(this.value); };
         $('adminProcessSelect').onchange = function() {
             const cat = this.selectedOptions?.[0]?.dataset?.cat;
