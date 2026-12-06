@@ -1875,7 +1875,10 @@
         const makeChart = (k, id, cfg) => {
             if (typeof Chart === 'undefined') return;
             if (!state.pluginReady) { Chart.register(badgesPlugin); state.pluginReady = true; }
-            state.charts[k]?.destroy(); state.charts[k] = new Chart($(id).getContext('2d'), cfg);
+            const canvas = $(id); if (!canvas) return;
+            Chart.getChart(canvas)?.destroy();
+            state.charts[k]?.destroy();
+            state.charts[k] = new Chart(canvas.getContext('2d'), cfg);
         };
 
         function renderCharts() {
@@ -2735,11 +2738,13 @@
                 try {
                     let updated = 0;
                     await batchRun(entries, async ([id, d]) => {
+                        if (d.ng_mode) state.selectedModes.add(d.ng_mode);
                         const res = await sb.from('ng_records').update({ recorded_date: d.recorded_date, recorded_time: d.recorded_time, operator_name: d.operator_name.trim() || 'Operator', ng_mode: d.ng_mode, parameter_values: d.parameter_values, remarks: d.remarks.trim() || null }).eq('id', id).select('id');
                         if (!res.error) updated += (res.data || []).length;
                         return res;
                     });
                     if (updated === 0) throw new Error('Supabase menyekat kemas kini (0 baris dikemas kini).');
+                    saveDashPrefs();
                     state.dirtyMap = {}; showAlert(`Berjaya simpan ${updated} rekod!`); await loadDashboard(state.curProj.id);
                 } catch (err) { showAlert('Ralat simpan: ' + err.message, 'error'); updateInlineUI(); }
             },
@@ -2917,6 +2922,7 @@
                     if (!isBulk || inp.value.trim() !== '') pUps[inp.dataset.lbl] = inp.dataset.type === 'text' ? inp.value.trim() : +inp.value;
                 });
                 const targets = isBulk ? state.rawRecs.filter(r => state.selectedIds.has(String(r.id))) : state.rawRecs.filter(r => String(r.id) === String(state.modalNgId));
+                if (md) { state.selectedModes.add(md); saveDashPrefs(); }
                 let updated = 0;
                 await batchRun(targets, async rec => {
                     const pv = { ...(rec.parameter_values || {}), ...pUps };
