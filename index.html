@@ -230,7 +230,7 @@
                             <span id="dashTargetLabel" class="text-[11px] font-bold text-red-700">🎯 Weekly Target:</span>
                             <input type="number" step="any" min="0" id="dashBenchmarkInput" placeholder="e.g. 5" class="w-16 bg-white border border-red-200 rounded px-1.5 py-0.5 text-xs font-semibold outline-none">
                         </div>
-                        <button type="button" id="btnTelegramCfg" onclick="app.openTelegramModal()" class="btn btn-soft py-1 text-xs" title="Tetapan Notifikasi Telegram (Daily Target Dashboard)">🔔 Telegram</button>
+                        <button type="button" id="btnTelegramCfg" onclick="app.openTelegramModal()" class="btn btn-soft py-1 text-xs" title="Tetapan Notifikasi Telegram (Sync ke semua peranti)">🔔 Telegram</button>
                         <select id="ngGroupSelect" class="inp w-auto bg-zinc-50 text-xs font-semibold">
                             <option value="weekly">Weekly View (CW + Month)</option>
                             <option value="daily">Daily View (Date + CW)</option>
@@ -696,13 +696,13 @@
     </div>
 
 
-    <!-- TELEGRAM ALERT SETTINGS MODAL (DASHBOARD DAILY TARGET ONLY) -->
+    <!-- TELEGRAM ALERT SETTINGS MODAL (DASHBOARD DAILY TARGET ONLY — CLOUD SYNCED) -->
     <div id="telegramModal" class="modal-bg hidden" onclick="if(event.target===this) app.closeTelegramModal();">
         <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl p-5">
             <div class="flex items-center justify-between pb-3 mb-3 border-b border-zinc-200">
                 <div>
-                    <h3 class="font-bold text-base">🔔 Tetapan Bot Telegram</h3>
-                    <p class="text-[11px] text-zinc-500">Notifikasi automatik jika Daily NG (Tab Dashboard sahaja) melebihi Daily Target.</p>
+                    <h3 class="font-bold text-base">🔔 Tetapan Bot Telegram (Cloud Sync)</h3>
+                    <p class="text-[11px] text-zinc-500">Disimpan di Supabase — automatik sync apabila dibuka di telefon atau browser lain.</p>
                 </div>
                 <button type="button" onclick="app.closeTelegramModal()" class="btn btn-soft py-1">✕</button>
             </div>
@@ -723,7 +723,7 @@
                     <button type="button" id="btnTestTelegram" onclick="app.testTelegram()" class="btn btn-soft-blue">🧪 Test Bot</button>
                     <div class="flex gap-1.5">
                         <button type="button" onclick="app.closeTelegramModal()" class="btn btn-soft">Tutup</button>
-                        <button type="button" onclick="app.saveTelegramModal()" class="btn btn-green">💾 Simpan</button>
+                        <button type="button" id="btnSaveTelegram" onclick="app.saveTelegramModal()" class="btn btn-green">💾 Simpan & Sync</button>
                     </div>
                 </div>
             </div>
@@ -745,6 +745,7 @@
             PREFS_KEY: 'ng_tracker_dash_prefs_v2',
             TG_KEY: 'ng_tracker_telegram_cfg_v1',
             TG_SENT_KEY: 'ng_tracker_telegram_sent_v1',
+            APP_SET_TITLE: '__APP_SETTINGS__',
             LOGS_PAGE_SIZE: 100,
             LAST_PROJ_KEY: 'ng_tracker_last_dash_proj',
             THEMES_KEY: 'ng_tracker_custom_themes_v1',
@@ -772,7 +773,7 @@
             projects: [], rawRecs: [], actions: [], filtered: [], filteredActions: [], visibleActions: [],
             curProj: null, modeCounts: {}, allModes: [], selectedModes: new Set(), modeSearch: '',
             hiddenActionIds: new Set(),
-            dashExpandedCws: new Set(), dashStackMeta: [], dashTargets: { daily: '', weekly: '' }, logsPage: 1, dashReqId: 0,
+            dashExpandedCws: new Set(), dashStackMeta: [], dashTargets: { daily: '', weekly: '' }, logsPage: 1, dashReqId: 0, appSettingsId: null,
             excelRows: [], excelNewModes: [], excelSlot: '',
             editProjId: null, editActId: null, modalNgId: null, rmReport: false,
             selectedIds: new Set(), lastIdx: -1, inlineEdit: false, dirtyMap: {},
@@ -1000,6 +1001,39 @@
             if ($('dashBenchmarkInput')) $('dashBenchmarkInput').value = state.dashTargets[grp] ?? '';
         }
 
+        // ================= SUPABASE CLOUD SYNC FOR TARGETS & TELEGRAM =================
+        async function syncProjectTargetsToCloud(proj, daily, weekly) {
+            if (!sb || !proj) return;
+            try {
+                const labels = Array.isArray(proj.parameter_labels) ? proj.parameter_labels.map(x => ({ ...x })) : [];
+                let metaIdx = labels.findIndex(x => x && x._meta);
+                if (metaIdx === -1) { labels.unshift({ _meta: true, targetDaily: daily, targetWeekly: weekly }); }
+                else { labels[metaIdx] = { ...labels[metaIdx], targetDaily: daily, targetWeekly: weekly }; }
+                proj.parameter_labels = labels;
+                await sb.from('ng_projects').update({ parameter_labels: labels }).eq('id', proj.id);
+            } catch (err) { console.warn('Target cloud sync error:', err); }
+        }
+        const debouncedSyncTargets = debounce((proj, d, w) => syncProjectTargetsToCloud(proj, d, w), 600);
+
+        async function saveTgCfgToCloud(cfg) {
+            saveTgCfg(cfg);
+            if (!sb) return;
+            const payload = {
+                project_title: CFG.APP_SET_TITLE,
+                parameter_labels: [{ _meta: true, _tg: cfg }],
+                ng_modes: [],
+                is_active: false
+            };
+            if (state.appSettingsId) {
+                const { error } = await sb.from('ng_projects').update({ parameter_labels: payload.parameter_labels }).eq('id', state.appSettingsId);
+                if (error) throw error;
+            } else {
+                const { data, error } = await sb.from('ng_projects').insert([payload]).select('id');
+                if (error) throw error;
+                if (data?.[0]?.id) state.appSettingsId = data[0].id;
+            }
+        }
+
         // ================= TELEGRAM BOT NOTIFICATION (DASHBOARD DAILY TARGET ONLY) =================
         function getTgCfg() {
             try { return JSON.parse(localStorage.getItem(CFG.TG_KEY) || '{}'); } catch { return {}; }
@@ -1209,7 +1243,9 @@
                 theme: String(proj?.theme || m.theme || '').trim(),
                 line: String(proj?.line || m.line || ''),
                 process: String(proj?.process || m.process || ''),
-                category: String(proj?.category || m.category || '')
+                category: String(proj?.category || m.category || ''),
+                targetDaily: m.targetDaily ?? '',
+                targetWeekly: m.targetWeekly ?? ''
             };
         };
         const calcStats = arr => { const v = arr.filter(x => x !== null && x !== '' && !isNaN(x)).map(Number), n = v.length; if (!n) return { mean: 0, std: 0, n: 0 }; const mean = v.reduce((a,b) => a + b, 0) / n; return { mean, std: Math.sqrt(v.reduce((a,b) => a + (b - mean)**2, 0) / n), n }; };
@@ -2303,9 +2339,10 @@
                 $('dashboardToDate').value = prefs.toDate || '';
                 $('dashboardFromCW').value = prefs.fromCW || '';
                 $('dashboardToCW').value = prefs.toCW || '';
+                const pm = getProjMeta(state.curProj);
                 state.dashTargets = {
-                    daily: prefs.benchmarkDaily ?? '',
-                    weekly: prefs.benchmarkWeekly ?? (prefs.benchmark ?? '')
+                    daily: pm.targetDaily !== '' ? pm.targetDaily : (prefs.benchmarkDaily ?? ''),
+                    weekly: pm.targetWeekly !== '' ? pm.targetWeekly : (prefs.benchmarkWeekly ?? (prefs.benchmark ?? ''))
                 };
                 if (prefs.ngGroup) $('ngGroupSelect').value = prefs.ngGroup;
                 syncDashTargetUI();
@@ -2320,7 +2357,8 @@
                 state.selectedModes = new Set(state.allModes);
                 state.hiddenActionIds = new Set();
                 $('dashboardDateFilter').value = 'all'; $('dashboardFromDate').value = ''; $('dashboardToDate').value = '';
-                state.dashTargets = { daily: '', weekly: '' };
+                const pm = getProjMeta(state.curProj);
+                state.dashTargets = { daily: pm.targetDaily ?? '', weekly: pm.targetWeekly ?? '' };
                 $('dashboardFromCW').value = ''; $('dashboardToCW').value = '';
                 $('ngGroupSelect').value = 'weekly'; $('toggleNgRateOverlay').checked = true; $('trendGroupSelect').value = 'raw';
                 syncDashTargetUI();
@@ -2519,6 +2557,7 @@
                 state.modeSearch = ''; if ($('modeSearchInput')) $('modeSearchInput').value = '';
                 $('dashboardDateFilter').value = 'all'; $('dashboardFromDate').value = ''; $('dashboardToDate').value = '';
                 state.dashTargets = { daily: '', weekly: '' };
+                syncProjectTargetsToCloud(state.curProj, '', '');
                 $('dashboardFromCW').value = ''; $('dashboardToCW').value = '';
                 $('ngGroupSelect').value = 'weekly'; $('toggleNgRateOverlay').checked = true; $('trendGroupSelect').value = 'raw';
                 syncDashTargetUI();
@@ -2538,14 +2577,21 @@
                 $('telegramModal').classList.remove('hidden');
             },
             closeTelegramModal() { $('telegramModal').classList.add('hidden'); },
-            saveTelegramModal() {
+            async saveTelegramModal() {
                 const token = $('tgBotToken').value.trim(), chatId = $('tgChatId').value.trim(), enabled = $('tgEnabled').checked;
                 if (enabled && (!token || !chatId)) return showAlert('Masukkan Bot Token dan Chat ID dahulu untuk aktifkan notifikasi.', 'error');
-                saveTgCfg({ token, chatId, enabled });
-                updateTgBtnBadge();
-                this.closeTelegramModal();
-                showAlert(enabled ? 'Tetapan Telegram disimpan & diaktifkan!' : 'Tetapan Telegram disimpan (tidak aktif).');
-                if (enabled) checkDailyTargetTelegram();
+                const btn = $('btnSaveTelegram'); if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan...'; }
+                try {
+                    await saveTgCfgToCloud({ token, chatId, enabled });
+                    updateTgBtnBadge();
+                    this.closeTelegramModal();
+                    showAlert(enabled ? 'Tetapan Telegram disimpan & disegerakkan ke semua peranti!' : 'Tetapan Telegram disimpan (tidak aktif).');
+                    if (enabled) checkDailyTargetTelegram();
+                } catch (err) {
+                    showAlert('Disimpan lokal, tetapi gagal sync ke Supabase: ' + err.message, 'error');
+                } finally {
+                    if (btn) { btn.disabled = false; btn.textContent = '💾 Simpan & Sync'; }
+                }
             },
             async testTelegram() {
                 const token = $('tgBotToken').value.trim(), chatId = $('tgChatId').value.trim();
@@ -2614,7 +2660,13 @@
                 if (!sb) return;
                 const { data, error } = await sb.from('ng_projects').select('*').order('created_at', { ascending: false });
                 if (error) return showAlert('Database error: ' + error.message, 'error');
-                state.projects = (data || []).filter(p => p.is_active !== false);
+                const setRow = (data || []).find(p => p.project_title === CFG.APP_SET_TITLE);
+                if (setRow) {
+                    state.appSettingsId = setRow.id;
+                    const cloudTg = (setRow.parameter_labels || []).find(x => x?._meta)?._tg;
+                    if (cloudTg && typeof cloudTg === 'object') { saveTgCfg(cloudTg); updateTgBtnBadge(); }
+                }
+                state.projects = (data || []).filter(p => p.is_active !== false && p.project_title !== CFG.APP_SET_TITLE);
                 renderThemeDropdowns();
                 renderAdminProjectsList();
                 populateOpProjects(true);
@@ -2878,7 +2930,9 @@
         $('dashBenchmarkInput').oninput = debounce(() => {
             const grp = $('ngGroupSelect').value === 'daily' ? 'daily' : 'weekly';
             state.dashTargets[grp] = $('dashBenchmarkInput').value;
-            saveDashPrefs(); renderCharts();
+            saveDashPrefs();
+            debouncedSyncTargets(state.curProj, state.dashTargets.daily, state.dashTargets.weekly);
+            renderCharts();
             if (grp === 'daily') checkDailyTargetTelegram();
         }, 180);
         ['ngGroupSelect','toggleNgRateOverlay','trendGroupSelect','trendParamSelect','scatterXSelect','scatterYSelect'].forEach(id => $(id).onchange = () => {
@@ -2904,7 +2958,8 @@
             e.preventDefault();
             const theme = $('adminThemeSelect').value.trim(), title = $('adminProjectTitle').value.trim(), line = $('adminLineSelect').value, process = $('adminProcessSelect').value, category = $('adminCategorySelect').value;
             const ng_modes = $('adminNgModes').value.split(',').map(m => m.trim()).filter(Boolean);
-            const parameter_labels = [{ _meta: true, theme, line, process, category }], renamed = {};
+            const prevMeta = state.editProjId ? getProjMeta(state.projects.find(p => String(p.id) === String(state.editProjId))) : {};
+            const parameter_labels = [{ _meta: true, theme, line, process, category, targetDaily: prevMeta.targetDaily ?? '', targetWeekly: prevMeta.targetWeekly ?? '' }], renamed = {};
             for (let i = 1; i <= 15; i++) {
                 const inp = $(`adminParam${i}`), lbl = inp.value.trim(), orig = inp.dataset.orig.trim(), type = $(`adminParamTypeBtn${i}`).dataset.type;
                 if (lbl) { parameter_labels.push({ label: lbl, type }); if (state.editProjId && orig && orig !== lbl) renamed[orig] = lbl; }
