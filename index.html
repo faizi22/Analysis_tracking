@@ -30,6 +30,31 @@
         .slicer-btn { font-size: .72rem; font-weight: 600; padding: .35rem .5rem; border-radius: .35rem; border: 1px solid #d4d4d8; background: #fff; color: #18181b; text-align: left; cursor: pointer; transition: .12s; }
         .slicer-btn:hover { background: #f4f4f5; }
         .slicer-btn.active { background: #facc15; border-color: #ca8a04; color: #18181b; font-weight: 700; }
+
+        body.dark-mode { background: #111114; color: #f4f4f5; }
+        body.dark-mode header { background: #18181b !important; border-color: #27272a !important; }
+        body.dark-mode .card { background: #1e1e24; border-color: #2e2e36; color: #f4f4f5; }
+        body.dark-mode .lbl { color: #a1a1aa; }
+        body.dark-mode .inp { background: #141418; border-color: #3f3f46; color: #f4f4f5; }
+        body.dark-mode .inp:disabled { background: #27272a; color: #71717a; }
+        body.dark-mode .btn-soft { background: #27272a; color: #e4e4e7; border-color: #3f3f46; }
+        body.dark-mode .btn-soft:hover:not(:disabled) { background: #3f3f46; }
+        body.dark-mode .slicer-btn { background: #18181b; border-color: #3f3f46; color: #e4e4e7; }
+        body.dark-mode .slicer-btn:hover { background: #27272a; }
+        body.dark-mode .slicer-btn.active { background: #facc15; border-color: #ca8a04; color: #18181b; }
+        body.dark-mode .bg-zinc-50, body.dark-mode .bg-zinc-100, body.dark-mode .bg-white { background-color: #1e1e24 !important; color: #f4f4f5; }
+        body.dark-mode .border-zinc-200, body.dark-mode .border-zinc-100, body.dark-mode .border-zinc-300 { border-color: #2e2e36 !important; }
+        body.dark-mode .text-zinc-500, body.dark-mode .text-zinc-600 { color: #a1a1aa !important; }
+        body.dark-mode .text-zinc-800, body.dark-mode .text-zinc-700 { color: #e4e4e7 !important; }
+        body.dark-mode tr:hover { background-color: #27272a !important; }
+        body:not(.dark-mode) #monChartCard { background: #ffffff !important; color: #18181b !important; border-color: #e4e4e7 !important; }
+        body:not(.dark-mode) #monChartCard #monChartTitle { color: #18181b !important; }
+        body:not(.dark-mode) #monChartCard #monChartSub { color: #71717a !important; }
+        body:not(.dark-mode) #monChartCard .border-zinc-700 { border-color: #e4e4e7 !important; }
+        body:not(.dark-mode) #monChartCard #monModeDropdownBtn,
+        body:not(.dark-mode) #monChartCard #monGroupSelect,
+        body:not(.dark-mode) #monChartCard #monBenchmarkInput,
+        body:not(.dark-mode) #monChartCard .mon-target-box { background: #f4f4f5 !important; color: #18181b !important; border-color: #d4d4d8 !important; }
     </style>
 </head>
 <body class="antialiased min-h-screen">
@@ -40,11 +65,12 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
                 <span class="font-bold tracking-tight text-sm sm:text-base">NG Tracker</span>
             </div>
-            <nav class="flex gap-1">
+            <nav class="flex items-center gap-1">
                 <button type="button" id="tabOperator" onclick="app.switchTab('operator')" class="btn btn-dark">Operator Input</button>
                 <button type="button" id="tabDashboard" onclick="app.switchTab('dashboard')" class="btn text-zinc-500 hover:text-zinc-900">Dashboard</button>
                 <button type="button" id="tabMonitoring" onclick="app.switchTab('monitoring')" class="btn text-zinc-500 hover:text-zinc-900">Monitoring</button>
                 <button type="button" id="tabAdmin" onclick="app.switchTab('admin')" class="btn text-zinc-500 hover:text-zinc-900">Admin</button>
+                <button type="button" id="btnThemeMode" onclick="app.toggleThemeMode()" class="btn btn-soft ml-1" title="Tukar Light / Dark Mode">🌙 Dark</button>
             </nav>
         </div>
     </header>
@@ -231,6 +257,7 @@
                             <input type="number" step="any" min="0" id="dashBenchmarkInput" placeholder="e.g. 5" class="w-16 bg-white border border-red-200 rounded px-1.5 py-0.5 text-xs font-semibold outline-none">
                         </div>
                         <button type="button" id="btnTelegramCfg" onclick="app.openTelegramModal()" class="hidden btn btn-soft py-1 text-xs" title="Tetapan Notifikasi Telegram (Sync ke semua peranti)">🔔 Telegram</button>
+                        <button type="button" onclick="app.downloadChartPng('stack', '1. NG Qty (Bars) vs. NG Rate (%)')" class="btn btn-soft-blue py-1 text-xs" title="Muat turun graf HD (PNG) bersih untuk PowerPoint">📸 PNG</button>
                         <select id="ngGroupSelect" class="inp w-auto bg-zinc-50 text-xs font-semibold">
                             <option value="weekly">Weekly View (CW + Month)</option>
                             <option value="daily">Daily View (Date + CW)</option>
@@ -294,6 +321,7 @@
                                 <input type="number" step="any" id="inputLSL" placeholder="Min (LSL)" class="inp w-20 text-xs">
                                 <input type="number" step="any" id="inputUSL" placeholder="Max (USL)" class="inp w-20 text-xs">
                             </div>
+                            <button type="button" onclick="app.downloadChartPng('trend', '2. Parameter Setting vs. NG Rate (%)')" class="btn btn-soft-blue py-1 text-xs" title="Muat turun graf HD (PNG)">📸 PNG</button>
                         </div>
                     </div>
                     <div class="h-72"><canvas id="trendChart"></canvas></div>
@@ -305,12 +333,13 @@
                             <select id="scatterXSelect" class="inp w-auto py-1 text-xs"></select>
                             <span class="text-zinc-400 font-bold">vs</span>
                             <select id="scatterYSelect" class="inp w-auto py-1 text-xs"></select>
+                            <button type="button" onclick="app.downloadChartPng('scatter', '3. Parameter Relationship (X vs Y)')" class="btn btn-soft-blue py-1 px-2 text-xs" title="Muat turun graf HD (PNG)">📸</button>
                         </div>
                     </div>
                     <div class="h-60"><canvas id="scatterChart"></canvas></div>
                 </div>
                 <div class="card p-5">
-                    <div class="mb-3 pb-2.5 border-b border-zinc-100"><h3 class="text-sm font-bold">4. NG Mode Breakdown (Pareto 80/20)</h3></div>
+                    <div class="mb-3 pb-2.5 border-b border-zinc-100 flex items-center justify-between gap-2"><h3 class="text-sm font-bold">4. NG Mode Breakdown (Pareto 80/20)</h3><button type="button" onclick="app.downloadChartPng('pareto', '4. NG Mode Breakdown (Pareto 80/20)')" class="btn btn-soft-blue py-1 px-2 text-xs" title="Muat turun graf HD (PNG)">📸</button></div>
                     <div class="h-60"><canvas id="modeBarChart"></canvas></div>
                 </div>
             </div>
@@ -465,8 +494,8 @@
                         <div id="monProcSlicer" class="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto"></div>
                     </div>
 
-                    <!-- Dark Trend Chart Card -->
-                    <div class="rounded-xl bg-zinc-800 text-white p-5 shadow-lg border border-zinc-700">
+                    <!-- Trend Chart Card (Follows Light/Dark Mode) -->
+                    <div id="monChartCard" class="rounded-xl bg-zinc-800 text-white p-5 shadow-lg border border-zinc-700">
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 pb-3 border-b border-zinc-700">
                             <div>
                                 <h2 id="monChartTitle" class="text-base sm:text-lg font-extrabold tracking-wide text-white">ALL LINES — DAILY TREND</h2>
@@ -499,11 +528,12 @@
                                     <option value="date">By Date</option>
                                     <option value="cw">By CW</option>
                                 </select>
-                                <div class="flex items-center gap-1.5 bg-zinc-900 border border-zinc-600 rounded-lg px-2.5 py-1">
-                                    <span class="text-[11px] font-bold text-red-400">🎯 Target:</span>
+                                <div class="mon-target-box flex items-center gap-1.5 bg-zinc-900 border border-zinc-600 rounded-lg px-2.5 py-1">
+                                    <span class="text-[11px] font-bold text-red-500">🎯 Target:</span>
                                     <input type="number" step="any" min="0" id="monBenchmarkInput" placeholder="e.g. 10" oninput="app.renderMonitoring()" class="w-16 bg-zinc-800 text-white border border-zinc-600 rounded px-1.5 py-0.5 text-xs font-semibold outline-none">
                                 </div>
                                 <span id="monTotalBadge" class="px-2.5 py-1 rounded-lg bg-yellow-400 text-zinc-950 text-xs font-extrabold">0 NG</span>
+                                <button type="button" onclick="app.downloadChartPng('monitoring', $('monChartTitle').textContent)" class="btn btn-soft-blue py-1 text-xs" title="Muat turun graf HD (PNG) bersih untuk PowerPoint">📸 PNG</button>
                             </div>
                         </div>
                         <div class="h-[26rem]"><canvas id="monitoringChart"></canvas></div>
@@ -746,6 +776,7 @@
             PREFS_KEY: 'ng_tracker_dash_prefs_v2',
             TG_KEY: 'ng_tracker_telegram_cfg_v1',
             TG_SENT_KEY: 'ng_tracker_telegram_sent_v1',
+            THEME_MODE_KEY: 'ng_tracker_theme_mode_v1',
             APP_SET_TITLE: '__APP_SETTINGS__',
             LOGS_PAGE_SIZE: 100,
             LAST_PROJ_KEY: 'ng_tracker_last_dash_proj',
@@ -774,7 +805,7 @@
             projects: [], rawRecs: [], actions: [], filtered: [], filteredActions: [], visibleActions: [],
             curProj: null, modeCounts: {}, allModes: [], selectedModes: new Set(), modeSearch: '',
             hiddenActionIds: new Set(),
-            dashExpandedCws: new Set(), dashStackMeta: [], dashTargets: { daily: '', weekly: '' }, logsPage: 1, dashReqId: 0, appSettingsId: null, tgUnlocked: false,
+            dashExpandedCws: new Set(), dashStackMeta: [], dashTargets: { daily: '', weekly: '' }, logsPage: 1, dashReqId: 0, appSettingsId: null, tgUnlocked: false, darkMode: false,
             excelRows: [], excelNewModes: [], excelSlot: '',
             editProjId: null, editActId: null, modalNgId: null, rmReport: false,
             selectedIds: new Set(), lastIdx: -1, inlineEdit: false, dirtyMap: {},
@@ -996,6 +1027,22 @@
             try { const all = getAllPrefs(); delete all[String(pid)]; localStorage.setItem(CFG.PREFS_KEY, JSON.stringify(all)); } catch {}
         }
         const debounce = (fn, ms = 180) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+        function applyThemeMode(isDark, rerender = false) {
+            state.darkMode = !!isDark;
+            document.body.classList.toggle('dark-mode', state.darkMode);
+            const btn = $('btnThemeMode');
+            if (btn) btn.textContent = state.darkMode ? '☀️ Light' : '🌙 Dark';
+            try { localStorage.setItem(CFG.THEME_MODE_KEY, state.darkMode ? 'dark' : 'light'); } catch {}
+            if (rerender) {
+                if (state.curProj) renderCharts();
+                if (state.monData.length || !$('sectionMonitoring')?.classList.contains('hidden')) renderMonitoringChart();
+            }
+        }
+        function initThemeMode() {
+            let saved = 'light';
+            try { saved = localStorage.getItem(CFG.THEME_MODE_KEY) || 'light'; } catch {}
+            applyThemeMode(saved === 'dark', false);
+        }
         function syncDashTargetUI() {
             const grp = $('ngGroupSelect')?.value === 'daily' ? 'daily' : 'weekly';
             if ($('dashTargetLabel')) $('dashTargetLabel').textContent = grp === 'daily' ? '🎯 Daily Target:' : '🎯 Weekly Target:';
@@ -1721,11 +1768,11 @@
                     responsive: true, maintainAspectRatio: false,
                     interaction: { mode: 'nearest', intersect: true },
                     scales: {
-                        x: { stacked: true, ticks: { color: '#e4e4e7', font: { size: 11, weight: 'bold' } }, grid: { color: 'rgba(255,255,255,0.06)' } },
-                        y: { stacked: true, beginAtZero: true, ticks: { precision: 0, color: '#e4e4e7' }, grid: { color: 'rgba(255,255,255,0.1)' } }
+                        x: { stacked: true, ticks: { color: state.darkMode ? '#e4e4e7' : '#27272a', font: { size: 11, weight: 'bold' } }, grid: { color: state.darkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)' } },
+                        y: { stacked: true, beginAtZero: true, ticks: { precision: 0, color: state.darkMode ? '#e4e4e7' : '#27272a' }, grid: { color: state.darkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)' } }
                     },
                     plugins: {
-                        legend: { position: 'right', labels: { color: '#e4e4e7', boxWidth: 12, font: { size: 11 } } },
+                        legend: { position: 'right', labels: { color: state.darkMode ? '#e4e4e7' : '#27272a', boxWidth: 12, font: { size: 11 } } },
                         tooltip: { mode: 'nearest', intersect: true }
                     }
                 }
@@ -1927,7 +1974,19 @@
             const canvas = $(id); if (!canvas) return;
             Chart.getChart(canvas)?.destroy();
             state.charts[k]?.destroy();
+            const txtCol = state.darkMode ? '#e4e4e7' : '#27272a';
+            const gridCol = state.darkMode ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.07)';
             cfg.options = { ...(cfg.options || {}), animation: false };
+            if (cfg.options.scales) {
+                Object.values(cfg.options.scales).forEach(sc => {
+                    sc.ticks = { color: txtCol, ...(sc.ticks || {}) };
+                    if (sc.grid?.drawOnChartArea !== false) sc.grid = { color: gridCol, ...(sc.grid || {}) };
+                    if (sc.title) sc.title = { color: txtCol, ...sc.title };
+                });
+            }
+            if (cfg.options.plugins?.legend) {
+                cfg.options.plugins.legend.labels = { color: txtCol, ...(cfg.options.plugins.legend.labels || {}) };
+            }
             state.charts[k] = new Chart(canvas.getContext('2d'), cfg);
         };
 
@@ -2054,7 +2113,7 @@
                 const st = calcStats(state.filtered.map(r => r.parameter_values?.[selP])), sv = getS(selP);
                 const lsl = $('inputLSL').value !== '' ? +$('inputLSL').value : (st.n > 1 ? st.mean - 2*st.std : null);
                 const usl = $('inputUSL').value !== '' ? +$('inputUSL').value : (st.n > 1 ? st.mean + 2*st.std : null);
-                tDs.push({ label: selP, data: sv, borderColor: '#18181b', pointRadius: xLbl.length > 300 ? 0 : 4, pointHitRadius: 6, borderWidth: 2, tension: .15, yAxisID: 'y' });
+                tDs.push({ label: selP, data: sv, borderColor: state.darkMode ? '#f4f4f5' : '#18181b', pointRadius: xLbl.length > 300 ? 0 : 4, pointHitRadius: 6, borderWidth: 2, tension: .15, yAxisID: 'y' });
                 if (st.n) tDs.push({ label: `Avg (${st.mean.toFixed(2)})`, data: sv.map(() => st.mean), borderColor: '#10b981', borderDash: [4,4], pointRadius: 0, yAxisID: 'y' });
                 if (usl !== null) tDs.push({ label: `Max (${usl.toFixed(2)})`, data: sv.map(() => usl), borderColor: '#ef4444', borderDash: [6,4], pointRadius: 0, yAxisID: 'y' });
                 if (lsl !== null) tDs.push({ label: `Min (${lsl.toFixed(2)})`, data: sv.map(() => lsl), borderColor: '#f97316', borderDash: [6,4], pointRadius: 0, yAxisID: 'y' });
@@ -2611,6 +2670,36 @@
             toggleExcelBox(slot) { mountExcelBox(state.excelSlot === slot ? '' : slot); },
             closeExcelBox() { mountExcelBox(''); },
                        toggleParamType(i) { const b = $(`adminParamTypeBtn${i}`); setParamBtn(b, b.dataset.type === 'number' ? 'text' : 'number'); },
+            toggleThemeMode() { applyThemeMode(!state.darkMode, true); },
+            downloadChartPng(chartKey, titleText) {
+                const ch = state.charts[chartKey];
+                if (!ch || !ch.canvas) return showAlert('Tiada graf untuk dimuat turun.', 'error');
+                const src = ch.canvas;
+                const scale = 3;
+                const pad = 28;
+                const titleH = 44;
+                const w = src.clientWidth || src.width;
+                const h = src.clientHeight || src.height;
+                const out = document.createElement('canvas');
+                out.width = (w + pad * 2) * scale;
+                out.height = (h + titleH + pad * 2) * scale;
+                const ctx = out.getContext('2d');
+                ctx.scale(scale, scale);
+                ctx.fillStyle = state.darkMode ? '#1e1e24' : '#ffffff';
+                ctx.fillRect(0, 0, w + pad * 2, h + titleH + pad * 2);
+                const fullTitle = chartKey !== 'monitoring' && state.curProj?.project_title
+                    ? `${state.curProj.project_title} — ${titleText}`
+                    : titleText;
+                ctx.fillStyle = state.darkMode ? '#f4f4f5' : '#18181b';
+                ctx.font = '700 18px Inter, sans-serif';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(fullTitle, pad, pad + 14);
+                ctx.drawImage(src, pad, pad + titleH, w, h);
+                const a = document.createElement('a');
+                a.href = out.toDataURL('image/png', 1.0);
+                a.download = `${fullTitle.replace(/[^a-zA-Z0-9_-]+/g, '_')}_HD.png`;
+                a.click();
+            },
             verifyAdmin() {
                 const pw = $('adminPassword').value;
                 if (pw === CFG.ADMIN_PASS || pw === CFG.TG_PASS) {
@@ -3064,7 +3153,7 @@
             XLSX.writeFile(wb, `${(state.curProj.project_title || 'Project').replace(/\s+/g,'_')}_NG_Data.xlsx`);
         };
 
-        initAdminDropdowns(); setNow(); syncDashTargetUI(); updateTgBtnBadge(); app.refreshProjects(false);
+        initThemeMode(); initAdminDropdowns(); setNow(); syncDashTargetUI(); updateTgBtnBadge(); app.refreshProjects(false);
     })();
     </script>
 </body>
