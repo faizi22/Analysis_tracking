@@ -56,6 +56,15 @@
         body:not(.dark-mode) #monChartCard #monStackBySelect,
         body:not(.dark-mode) #monChartCard #monBenchmarkInput,
         body:not(.dark-mode) #monChartCard .mon-target-box { background: #f4f4f5 !important; color: #18181b !important; border-color: #d4d4d8 !important; }
+        body:not(.dark-mode) #dtChartCard { background: #ffffff !important; color: #18181b !important; border-color: #e4e4e7 !important; }
+        body:not(.dark-mode) #dtChartCard #dtChartTitle { color: #18181b !important; }
+        body:not(.dark-mode) #dtChartCard #dtChartSub { color: #71717a !important; }
+        body:not(.dark-mode) #dtChartCard .border-zinc-700 { border-color: #e4e4e7 !important; }
+        body:not(.dark-mode) #dtChartCard #dtModeDropdownBtn,
+        body:not(.dark-mode) #dtChartCard #dtMetricSelect,
+        body:not(.dark-mode) #dtChartCard #dtGroupSelect,
+        body:not(.dark-mode) #dtChartCard #dtBenchmarkInput,
+        body:not(.dark-mode) #dtChartCard .dt-target-box { background: #f4f4f5 !important; color: #18181b !important; border-color: #d4d4d8 !important; }
     </style>
 </head>
 <body class="antialiased min-h-screen">
@@ -69,7 +78,8 @@
             <nav class="flex items-center gap-1">
                 <button type="button" id="tabOperator" onclick="app.switchTab('operator')" class="btn btn-dark">Operator Input</button>
                 <button type="button" id="tabDashboard" onclick="app.switchTab('dashboard')" class="btn text-zinc-500 hover:text-zinc-900">Dashboard</button>
-                <button type="button" id="tabMonitoring" onclick="app.switchTab('monitoring')" class="btn text-zinc-500 hover:text-zinc-900">Monitoring</button>
+                <button type="button" id="tabMonitoring" onclick="app.switchTab('monitoring')" class="btn text-zinc-500 hover:text-zinc-900">Monitoring YC</button>
+                <button type="button" id="tabMonitoringDt" onclick="app.switchTab('monitoringDt')" class="btn text-zinc-500 hover:text-zinc-900">Monitoring DT</button>
                 <button type="button" id="tabAdmin" onclick="app.switchTab('admin')" class="btn text-zinc-500 hover:text-zinc-900">Admin</button>
                 <button type="button" id="btnThemeMode" onclick="app.toggleThemeMode()" class="btn btn-soft ml-1" title="Tukar Light / Dark Mode">🌙 Dark</button>
             </nav>
@@ -567,6 +577,149 @@
             </div>
         </section>
 
+
+        <!-- ================= SECTION 3B: MONITORING DT (DOWNTIME DAILY MONITORING) ================= -->
+        <section id="sectionMonitoringDt" class="hidden space-y-4">
+            <!-- Dark Header Bar -->
+            <div class="bg-zinc-900 text-white rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 shadow">
+                <div class="flex items-center gap-3">
+                    <span class="px-2.5 py-1 rounded bg-orange-400 text-zinc-950 font-extrabold text-xs tracking-wider">DT</span>
+                    <div>
+                        <h1 class="text-base sm:text-lg font-extrabold tracking-wide text-orange-400">DT DAILY MONITORING</h1>
+                        <p id="dtDataStatus" class="text-[11px] text-zinc-400">Muat naik fail Excel/CSV database DT (DT2.xlsx) untuk mula memantau trend downtime.</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <span id="dtTodayBadge" class="text-xs font-bold text-orange-300 bg-zinc-800 px-3 py-1.5 rounded-lg border border-zinc-700"></span>
+                    <label class="btn btn-green cursor-pointer">
+                        📥 Upload DT Excel / CSV
+                        <input type="file" id="dtFileInput" accept=".xlsx,.xls,.csv" class="hidden">
+                    </label>
+                    <button type="button" onclick="app.resetDtFilters()" class="btn btn-soft-amber">↺ Reset Slicers</button>
+                </div>
+            </div>
+
+            <!-- Main Monitoring DT Grid: Left Slicers + Right Process, Chart & Heatmap -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <!-- Left Slicer Column -->
+                <div class="lg:col-span-3 space-y-3">
+                    <!-- Line Slicer -->
+                    <div class="card p-3 bg-zinc-100/80">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="lbl mb-0 text-zinc-800">Line</span>
+                            <button type="button" onclick="app.clearDtSlicer('lines')" class="text-[10px] font-bold text-red-600 hover:underline">Clear</button>
+                        </div>
+                        <div id="dtLineSlicer" class="grid grid-cols-2 gap-1.5"></div>
+                    </div>
+                    <!-- Category Slicer -->
+                    <div class="card p-3 bg-zinc-100/80">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="lbl mb-0 text-zinc-800">Category</span>
+                            <button type="button" onclick="app.clearDtSlicer('cats')" class="text-[10px] font-bold text-red-600 hover:underline">Clear</button>
+                        </div>
+                        <div id="dtCatSlicer" class="flex flex-col gap-1 max-h-40 overflow-y-auto"></div>
+                    </div>
+                    <!-- Repair By Slicer -->
+                    <div class="card p-3 bg-zinc-100/80">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="lbl mb-0 text-zinc-800">Repair By</span>
+                            <button type="button" onclick="app.clearDtSlicer('repairs')" class="text-[10px] font-bold text-red-600 hover:underline">Clear</button>
+                        </div>
+                        <div id="dtRepairSlicer" class="flex flex-col gap-1 max-h-36 overflow-y-auto"></div>
+                    </div>
+                    <!-- CW Slicer -->
+                    <div class="card p-3 bg-zinc-100/80">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="lbl mb-0 text-zinc-800">CW (Calendar Week)</span>
+                            <button type="button" onclick="app.clearDtSlicer('cws')" class="text-[10px] font-bold text-red-600 hover:underline">Clear</button>
+                        </div>
+                        <div id="dtCwSlicer" class="grid grid-cols-2 gap-1 max-h-64 overflow-y-auto"></div>
+                    </div>
+                </div>
+
+                <!-- Right Content: Process Slicer + Chart + Heatmap -->
+                <div class="lg:col-span-9 space-y-4">
+                    <!-- Process Slicer -->
+                    <div class="card p-3 bg-zinc-100/80">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="lbl mb-0 text-zinc-800">Process</span>
+                            <button type="button" onclick="app.clearDtSlicer('procs')" class="text-[10px] font-bold text-red-600 hover:underline">Clear</button>
+                        </div>
+                        <div id="dtProcSlicer" class="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto"></div>
+                    </div>
+
+                    <!-- Trend Chart Card (Follows Light/Dark Mode) -->
+                    <div id="dtChartCard" class="rounded-xl bg-zinc-800 text-white p-5 shadow-lg border border-zinc-700">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 pb-3 border-b border-zinc-700">
+                            <div>
+                                <h2 id="dtChartTitle" class="text-base sm:text-lg font-extrabold tracking-wide text-white">ALL LINES — DOWNTIME TREND</h2>
+                                <p id="dtChartSub" class="text-xs text-zinc-400">Total Downtime Duration (min) by Date</p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <!-- Multi-Select Downtime Content Dropdown -->
+                                <div id="dtModeDropdownWrap" class="relative">
+                                    <button type="button" id="dtModeDropdownBtn" onclick="app.toggleDtModeDropdown()" class="bg-zinc-900 text-white border border-zinc-600 rounded-lg px-2.5 py-1.5 text-xs font-semibold flex items-center justify-between gap-2 min-w-[155px] cursor-pointer hover:bg-zinc-700/60">
+                                        <span id="dtModeDropdownLabel" class="truncate max-w-[160px]">All DT Contents</span>
+                                        <span class="text-[10px] text-zinc-400">▼</span>
+                                    </button>
+                                    <div id="dtModeDropdownMenu" class="hidden absolute right-0 mt-1.5 w-72 bg-white text-zinc-800 border border-zinc-200 rounded-xl shadow-2xl z-40 overflow-hidden">
+                                        <div class="px-3 py-2 bg-zinc-50 border-b border-zinc-200 flex items-center justify-between text-[11px]">
+                                            <span class="font-bold text-zinc-700">Pilih Downtime Content</span>
+                                            <div class="flex gap-2">
+                                                <button type="button" onclick="app.setAllDtModes(true)" class="text-blue-600 font-semibold hover:underline">Select All</button>
+                                                <span class="text-zinc-300">|</span>
+                                                <button type="button" onclick="app.setAllDtModes(false)" class="text-red-600 font-semibold hover:underline">Clear</button>
+                                            </div>
+                                        </div>
+                                        <div class="p-2 border-b border-zinc-100 bg-white">
+                                            <input type="text" id="dtModeSearchInput" placeholder="🔍 Cari Downtime Content..." oninput="app.filterDtModeList(this.value)" class="inp py-1 px-2 text-xs text-zinc-800">
+                                        </div>
+                                        <div id="dtModeCheckboxesList" class="max-h-60 overflow-y-auto p-1.5 space-y-0.5 text-xs"></div>
+                                    </div>
+                                </div>
+                                <button type="button" id="btnDtCollapseCw" onclick="app.collapseDtCws()" class="hidden btn btn-soft-amber py-1 text-xs">↺ Tutup Pecahan CW</button>
+                                <select id="dtMetricSelect" onchange="app.renderDtMonitoring()" class="bg-zinc-900 text-white border border-zinc-600 rounded-lg px-2.5 py-1.5 text-xs font-semibold outline-none cursor-pointer" title="Pilih metrik graf">
+                                    <option value="duration">Duration (Min)</option>
+                                    <option value="count">Frequency (Cases)</option>
+                                </select>
+                                <select id="dtGroupSelect" onchange="app.onDtGroupChange()" class="bg-zinc-900 text-white border border-zinc-600 rounded-lg px-2.5 py-1.5 text-xs font-semibold outline-none cursor-pointer">
+                                    <option value="date">By Date</option>
+                                    <option value="cw">By CW</option>
+                                    <option value="proc">By Process (Contribution)</option>
+                                </select>
+                                <div class="dt-target-box flex items-center gap-1.5 bg-zinc-900 border border-zinc-600 rounded-lg px-2.5 py-1">
+                                    <span class="text-[11px] font-bold text-red-500">🎯 Target:</span>
+                                    <input type="number" step="any" min="0" id="dtBenchmarkInput" placeholder="e.g. 60" oninput="app.renderDtMonitoring()" class="w-16 bg-zinc-800 text-white border border-zinc-600 rounded px-1.5 py-0.5 text-xs font-semibold outline-none">
+                                </div>
+                                <span id="dtTotalBadge" class="px-2.5 py-1 rounded-lg bg-orange-400 text-zinc-950 text-xs font-extrabold">0 min</span>
+                                <button type="button" onclick="app.downloadChartPng('monitoringDt', $('dtChartTitle').textContent)" class="btn btn-soft-blue py-1 text-xs" title="Muat turun graf HD (PNG) bersih untuk PowerPoint">📸 PNG</button>
+                            </div>
+                        </div>
+                        <div class="h-[26rem]"><canvas id="dtChart"></canvas></div>
+                    </div>
+
+                    <!-- Process × CW Heatmap Matrix Card -->
+                    <div id="dtHeatmapCard" class="card overflow-hidden">
+                        <div class="p-3.5 border-b border-zinc-200 bg-zinc-50/80 flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h3 class="text-sm font-bold">🔥 Process × CW Downtime Heatmap Matrix</h3>
+                                <p class="text-[11px] text-zinc-500">Klik mana-mana sel (Process + CW) atau nama Process untuk <b>drill down</b> graf di atas. Klik semula untuk reset.</p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2 text-[10px] font-bold">
+                                <span class="px-2 py-0.5 rounded bg-zinc-100 text-zinc-400 border border-zinc-200">- = 0</span>
+                                <span class="px-2 py-0.5 rounded border" style="background:#dcfce7;color:#166534;border-color:#86efac">Low</span>
+                                <span class="px-2 py-0.5 rounded border" style="background:#fef3c7;color:#92400e;border-color:#fcd34d">Med</span>
+                                <span class="px-2 py-0.5 rounded border" style="background:#fee2e2;color:#991b1b;border-color:#fca5a5">High</span>
+                            </div>
+                        </div>
+                        <div id="dtHeatmapWrap" class="overflow-x-auto max-h-96">
+                            <div class="p-6 text-center text-xs text-zinc-400">Muat naik fail DT untuk melihat Heatmap Matrix Process × CW.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
         <!-- ================= SECTION 4: ADMIN PANEL ================= -->
         <section id="sectionAdmin" class="hidden max-w-3xl mx-auto card p-6 mt-1">
             <div class="pb-4 mb-4 border-b border-zinc-100 flex items-center justify-between">
@@ -837,6 +990,9 @@
             monData: [], monSel: { lines: new Set(), cats: new Set(), models: new Set(), cws: new Set(), procs: new Set() },
             monAllModes: [], monModeCounts: {}, monSelectedModes: new Set(), monModeSearch: '', monModeFilterActive: false,
             monExpandedCws: new Set(), monChartMeta: [],
+            dtData: [], dtSel: { lines: new Set(), cats: new Set(), repairs: new Set(), cws: new Set(), procs: new Set() },
+            dtAllModes: [], dtModeTotals: {}, dtSelectedModes: new Set(), dtModeSearch: '', dtModeFilterActive: false,
+            dtExpandedCws: new Set(), dtChartMeta: [],
             charts: {}, scripts: {}, pluginReady: false
         };
 
@@ -1068,6 +1224,7 @@
             if (rerender) {
                 if (state.curProj) renderCharts();
                 if (state.monData.length || !$('sectionMonitoring')?.classList.contains('hidden')) renderMonitoringChart();
+                if (state.dtData.length || !$('sectionMonitoringDt')?.classList.contains('hidden')) renderDtChart();
             }
         }
         function initThemeMode() {
@@ -1255,6 +1412,8 @@
             if (wrap && !wrap.contains(e.target)) $('modeDropdownMenu')?.classList.add('hidden');
             const mWrap = $('monModeDropdownWrap');
             if (mWrap && !mWrap.contains(e.target)) $('monModeDropdownMenu')?.classList.add('hidden');
+            const dtWrap = $('dtModeDropdownWrap');
+            if (dtWrap && !dtWrap.contains(e.target)) $('dtModeDropdownMenu')?.classList.add('hidden');
         });
 
         // ================= CLOUDFLARE R2 UPLOADER =================
@@ -1302,6 +1461,7 @@
             if (!state.editActId) { $('actionDate').value = d; $('actionTime').value = t.slice(0, 5); }
             const wi = getWeekInfo(d);
             if ($('monTodayBadge')) $('monTodayBadge').textContent = `${fmtDate(d)} • ${wi.cw}`;
+            if ($('dtTodayBadge')) $('dtTodayBadge').textContent = `${fmtDate(d)} • ${wi.cw}`;
         };
         const _weekCache = {};
         const getWeekInfo = dStr => {
@@ -1921,6 +2081,422 @@
                         <td class="p-2 sticky left-0 z-10 bg-zinc-100 border-r border-zinc-300">Total / CW</td>
                         ${footCws}
                         <td class="p-2 text-right border-l border-zinc-300 bg-zinc-100">${totalAll}</td>
+                    </tr>
+                </tfoot>
+            </table>`;
+        }
+
+
+        // ================= MONITORING DT (DOWNTIME DAILY MONITORING) =================
+        function pickDtData(wb) {
+            let best = null;
+            for (const name of wb.SheetNames) {
+                const ws = wb.Sheets[name];
+                if (!ws || !ws['!ref']) continue;
+                const range = XLSX.utils.decode_range(ws['!ref']);
+                const maxR = Math.min(range.e.r, range.s.r + 30);
+                const preview = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', range: { s: { r: range.s.r, c: range.s.c }, e: { r: maxR, c: range.e.c } } });
+                let bestSc = -1, bestIdx = 0;
+                preview.forEach((row, i) => {
+                    if (!Array.isArray(row)) return;
+                    const keys = row.map(c => normKey(c)).filter(Boolean);
+                    let sc = 0;
+                    if (keys.some(k => /^(downtimecontent|dtcontent|downtime|issue|problem|content)$/.test(k))) sc += 5;
+                    if (keys.some(k => /^(duration|downtimemin|minutes|min)$/.test(k))) sc += 5;
+                    if (keys.some(k => /^(date|shiftdate|stoppedtime|tarikh)$/.test(k))) sc += 4;
+                    if (keys.some(k => /^(process|line|repairby|pic)$/.test(k))) sc += 3;
+                    if (sc > bestSc) { bestSc = sc; bestIdx = i; }
+                });
+                const nameBonus = /raw.?data|dt.?data|downtime/i.test(name) ? 3 : 0;
+                const totalScore = bestSc + nameBonus;
+                if (!best || totalScore > best.totalScore) best = { name, ws, hdrIdx: bestIdx, startRow: range.s.r, totalScore };
+            }
+            if (!best || !best.ws || !best.ws['!ref']) return null;
+
+            const ws = best.ws;
+            const range = XLSX.utils.decode_range(ws['!ref']);
+            const startRow = best.startRow + best.hdrIdx;
+            const headers = [];
+            for (let c = range.s.c; c <= range.e.c; c++) {
+                const cell = ws[XLSX.utils.encode_cell({ r: startRow, c })];
+                headers.push(cell ? String(cell.v).trim() : '');
+            }
+            const lookup = {};
+            headers.forEach((h, idx) => { if (h) lookup[normKey(h)] = range.s.c + idx; });
+            const findColIdx = aliases => { for (const a of aliases) { const idx = lookup[normKey(a)]; if (idx !== undefined) return idx; } return null; };
+
+            const colDate = findColIdx(['DATE', 'Shift Date', 'Date', 'Stopped Time', 'Tarikh']);
+            const colLine = findColIdx(['Line', 'LINE']);
+            const colProc = findColIdx(['Process', 'PROCESS']);
+            const colContent = findColIdx(['DOWNTIME CONTENT', 'Downtime Content', 'DT Content', 'Content', 'Issue', 'Problem']);
+            const colDur = findColIdx(['DURATION', 'Duration', 'Downtime', 'Minutes', 'Min']);
+            const colCw = findColIdx(['CW', 'Week']);
+            const colCat2 = findColIdx(['CATEGORY2', 'Category2']);
+            const colCat1 = findColIdx(['Category', 'CATEGORY', 'Type']);
+            const colRepair = findColIdx(['REPAIR BY', 'Repair By', 'Technician', 'PIC']);
+
+            if (colContent === null && colDur === null) return null;
+
+            const dtData = [];
+            for (let r = startRow + 1; r <= range.e.r; r++) {
+                const contentCell = colContent !== null ? ws[XLSX.utils.encode_cell({ r, c: colContent })] : null;
+                const contentVal = contentCell ? String(contentCell.v).trim() : '';
+                const durCell = colDur !== null ? ws[XLSX.utils.encode_cell({ r, c: colDur })] : null;
+                const durVal = durCell && !isNaN(durCell.v) ? +durCell.v : 0;
+                if (!contentVal && !durVal) continue;
+
+                const dateCell = colDate !== null ? ws[XLSX.utils.encode_cell({ r, c: colDate })] : null;
+                const lineCell = colLine !== null ? ws[XLSX.utils.encode_cell({ r, c: colLine })] : null;
+                const procCell = colProc !== null ? ws[XLSX.utils.encode_cell({ r, c: colProc })] : null;
+                const cwCell = colCw !== null ? ws[XLSX.utils.encode_cell({ r, c: colCw })] : null;
+                const cat2Cell = colCat2 !== null ? ws[XLSX.utils.encode_cell({ r, c: colCat2 })] : null;
+                const cat1Cell = colCat1 !== null ? ws[XLSX.utils.encode_cell({ r, c: colCat1 })] : null;
+                const repCell = colRepair !== null ? ws[XLSX.utils.encode_cell({ r, c: colRepair })] : null;
+
+                const d = parseExcelDate(dateCell ? dateCell.v : '');
+                const line = lineCell ? String(lineCell.v).trim() : '';
+                const proc = procCell ? String(procCell.v).trim() : '';
+                const cw = cwCell && +cwCell.v > 0 ? +cwCell.v : getWeekInfo(d).cwNum;
+                const rawCat = (cat2Cell && String(cat2Cell.v).trim()) ? String(cat2Cell.v).trim() : (cat1Cell ? String(cat1Cell.v).trim() : '');
+                const lineNum = line.replace(/[^0-9]/g, '');
+                const cat = inferCategory(lineNum || line, proc, rawCat);
+                const repair = repCell ? String(repCell.v).trim() : '';
+
+                dtData.push({ date: d, line, proc, content: contentVal || 'Unspecified DT', duration: durVal, cw, cat, repair });
+            }
+            return { sheetName: best.name, headerRowNum: startRow + 1, dtData };
+        }
+
+        function handleDtFileUpload(file) {
+            if (!file) return;
+            $('dtDataStatus').textContent = '⏳ Membaca fail database DT...';
+            setTimeout(async () => {
+                await Promise.all([ensureXLSX(), ensureChartJS()]);
+                const reader = new FileReader();
+                reader.onload = evt => {
+                    try {
+                        const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array', cellFormula: false, cellHTML: false, cellText: false, cellDates: true });
+                        const parsed = pickDtData(wb);
+                        if (!parsed || !parsed.dtData || !parsed.dtData.length) {
+                            $('dtDataStatus').textContent = '❌ Tiada data ditemui atau kolum "DOWNTIME CONTENT" / "DURATION" tidak dijumpai.';
+                            return showAlert('Kolum DOWNTIME CONTENT / DURATION tidak dijumpai.', 'error');
+                        }
+                        state.dtData = parsed.dtData;
+                        Object.values(state.dtSel).forEach(s => s.clear());
+                        state.dtModeFilterActive = false;
+                        state.dtModeSearch = '';
+                        state.dtExpandedCws.clear();
+                        if ($('dtModeSearchInput')) $('dtModeSearchInput').value = '';
+                        const totMin = state.dtData.reduce((a, b) => a + b.duration, 0);
+                        $('dtDataStatus').textContent = `✅ ${state.dtData.length.toLocaleString()} kes (${totMin.toLocaleString()} min) dimuatkan daripada "${file.name}" [Sheet: ${parsed.sheetName} • Baris ${parsed.headerRowNum}]`;
+                        renderDtSlicers();
+                        renderDtChart();
+                    } catch (err) {
+                        $('dtDataStatus').textContent = '❌ Ralat membaca fail.';
+                        showAlert('Ralat fail DT: ' + err.message, 'error');
+                    }
+                };
+                reader.readAsArrayBuffer(file);
+            }, 80);
+        }
+
+        function getDtBaseRows() {
+            const s = state.dtSel;
+            return state.dtData.filter(r =>
+                (!s.lines.size || s.lines.has(r.line)) &&
+                (!s.cats.size || s.cats.has(r.cat)) &&
+                (!s.procs.size || s.procs.has(r.proc)) &&
+                (!s.repairs.size || s.repairs.has(r.repair)) &&
+                (!s.cws.size || s.cws.has(String(r.cw)))
+            );
+        }
+
+        function getVisibleDtModes() {
+            const q = state.dtModeSearch.trim().toLowerCase();
+            return q ? state.dtAllModes.filter(m => m.toLowerCase().includes(q)) : state.dtAllModes;
+        }
+
+        function renderDtModeDropdown() {
+            const total = state.dtAllModes.length, selCount = state.dtSelectedModes.size;
+            let lbl = 'All DT Contents';
+            if (total === 0) lbl = 'No DT Contents';
+            else if (selCount === 0) lbl = '0 DT Selected';
+            else if (selCount === total) lbl = `All DT Contents (${total})`;
+            else if (selCount === 1) lbl = [...state.dtSelectedModes][0];
+            else lbl = `${selCount} / ${total} DT`;
+            if ($('dtModeDropdownLabel')) $('dtModeDropdownLabel').textContent = lbl;
+
+            const metric = $('dtMetricSelect')?.value || 'duration';
+            const visible = getVisibleDtModes();
+            if ($('dtModeCheckboxesList')) {
+                $('dtModeCheckboxesList').innerHTML = visible.length
+                    ? visible.map(m => {
+                        const checked = state.dtSelectedModes.has(m) ? 'checked' : '', col = getModeColor(m, state.dtAllModes);
+                        const val = state.dtModeTotals[m] || 0;
+                        return `<label class="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg hover:bg-zinc-100 cursor-pointer select-none">
+                            <span class="flex items-center gap-2 min-w-0">
+                                <input type="checkbox" value="${esc(m)}" ${checked} onchange="app.toggleSingleDtMode(this.value, this.checked)" class="rounded cursor-pointer shrink-0">
+                                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${col}"></span>
+                                <span class="truncate text-zinc-800 font-medium">${esc(m)}</span>
+                            </span>
+                            <span class="text-[10px] font-bold text-zinc-400 shrink-0">${val}${metric === 'duration' ? 'm' : ''}</span>
+                        </label>`;
+                    }).join('')
+                    : `<p class="p-2 text-center text-zinc-400">${state.dtAllModes.length ? 'Tiada padanan carian.' : 'Tiada Downtime Content.'}</p>`;
+            }
+        }
+
+        function syncDtModes() {
+            const baseRows = getDtBaseRows();
+            const metric = $('dtMetricSelect')?.value || 'duration';
+            const totals = {};
+            baseRows.forEach(r => { totals[r.content] = (totals[r.content] || 0) + (metric === 'duration' ? r.duration : 1); });
+            state.dtModeTotals = totals;
+            const avail = Object.keys(totals).sort((a,b) => totals[b] - totals[a]);
+            state.dtAllModes = avail;
+
+            if (!state.dtModeFilterActive) {
+                state.dtSelectedModes = new Set(avail);
+            } else {
+                const hadSel = state.dtSelectedModes.size > 0;
+                pruneSet(state.dtSelectedModes, avail);
+                if (hadSel && state.dtSelectedModes.size === 0 && avail.length > 0) {
+                    state.dtModeFilterActive = false;
+                    state.dtSelectedModes = new Set(avail);
+                }
+            }
+            renderDtModeDropdown();
+        }
+
+        function renderDtSlicers() {
+            const data = state.dtData;
+            const sortLine = (a, b) => {
+                const na = parseInt(a.replace(/[^0-9]/g, ''), 10), nb = parseInt(b.replace(/[^0-9]/g, ''), 10);
+                if (!isNaN(na) && !isNaN(nb) && na !== nb) return na - nb;
+                return a.localeCompare(b);
+            };
+            const allLines = [...new Set(data.map(r => r.line).filter(Boolean))].sort(sortLine);
+            pruneSet(state.dtSel.lines, allLines);
+            $('dtLineSlicer').innerHTML = allLines.length ? allLines.map(l =>
+                `<button type="button" onclick="app.toggleDtSlicer('lines','${esc(l).replace(/'/g,"\'")}')" class="slicer-btn ${state.dtSel.lines.has(l)?'active':''}">${esc(l)}</button>`
+            ).join('') : '<span class="text-[11px] text-zinc-400 col-span-2">Tiada data</span>';
+
+            const byLine = state.dtSel.lines.size ? data.filter(r => state.dtSel.lines.has(r.line)) : data;
+            const allCats = [...new Set(byLine.map(r => r.cat).filter(Boolean))].sort();
+            pruneSet(state.dtSel.cats, allCats);
+            $('dtCatSlicer').innerHTML = allCats.length ? allCats.map(c =>
+                `<button type="button" onclick="app.toggleDtSlicer('cats','${esc(c).replace(/'/g,"\'")}')" class="slicer-btn ${state.dtSel.cats.has(c)?'active':''}">${esc(c)}</button>`
+            ).join('') : '<span class="text-[11px] text-zinc-400">Tiada data</span>';
+
+            const byCat = state.dtSel.cats.size ? byLine.filter(r => state.dtSel.cats.has(r.cat)) : byLine;
+            const allProcs = [...new Set(byCat.map(r => r.proc).filter(Boolean))].sort();
+            pruneSet(state.dtSel.procs, allProcs);
+            $('dtProcSlicer').innerHTML = allProcs.length ? allProcs.map(p =>
+                `<button type="button" onclick="app.toggleDtSlicer('procs','${esc(p).replace(/'/g,"\'")}')" class="slicer-btn ${state.dtSel.procs.has(p)?'active':''}">${esc(p)}</button>`
+            ).join('') : '<span class="text-[11px] text-zinc-400">Tiada data</span>';
+
+            const byProc = state.dtSel.procs.size ? byCat.filter(r => state.dtSel.procs.has(r.proc)) : byCat;
+            const allRepairs = [...new Set(byProc.map(r => r.repair).filter(Boolean))].sort();
+            pruneSet(state.dtSel.repairs, allRepairs);
+            $('dtRepairSlicer').innerHTML = allRepairs.length ? allRepairs.map(rp =>
+                `<button type="button" onclick="app.toggleDtSlicer('repairs','${esc(rp).replace(/'/g,"\'")}')" class="slicer-btn ${state.dtSel.repairs.has(rp)?'active':''}">${esc(rp)}</button>`
+            ).join('') : '<span class="text-[11px] text-zinc-400">Tiada data</span>';
+
+            const allCws = [...new Set(data.map(r => r.cw).filter(Boolean))].sort((a,b) => b - a);
+            pruneSet(state.dtSel.cws, allCws.map(String));
+            $('dtCwSlicer').innerHTML = allCws.length ? allCws.map(w =>
+                `<button type="button" onclick="app.toggleDtSlicer('cws','${w}')" class="slicer-btn text-center ${state.dtSel.cws.has(String(w))?'active':''}">CW${String(w).padStart(2,'0')}</button>`
+            ).join('') : '<span class="text-[11px] text-zinc-400 col-span-2">Tiada data</span>';
+
+            syncDtModes();
+        }
+
+        function renderDtChart() {
+            const s = state.dtSel;
+            const metric = $('dtMetricSelect')?.value || 'duration';
+            const grp = $('dtGroupSelect')?.value || 'date';
+            const isDur = metric === 'duration';
+            const unit = isDur ? 'min' : 'kes';
+            const rows = getDtBaseRows().filter(r => state.dtSelectedModes.has(r.content));
+
+            const lineTxt = s.lines.size ? [...s.lines].join(', ') : 'ALL LINES';
+            const procTxt = s.procs.size ? [...s.procs].slice(0, 3).join(' • ') + (s.procs.size > 3 ? ` (+${s.procs.size-3})` : '') : (s.cats.size ? [...s.cats].join(', ') : 'ALL PROCESSES');
+            const repTxt = s.repairs.size ? ` [Repair: ${[...s.repairs].slice(0, 2).join(', ')}]` : '';
+            $('dtChartTitle').textContent = `${lineTxt} — ${procTxt}${repTxt}`;
+            $('dtChartSub').textContent = grp === 'proc'
+                ? `Downtime ${isDur ? 'Duration (min)' : 'Frequency (Cases)'} Contribution by Process`
+                : (grp === 'cw'
+                    ? `${isDur ? 'Total Downtime (min)' : 'Count of Downtime Cases'} per Calendar Week (CW) — 💡 Double-click bar CW untuk pecahkan ikut tarikh`
+                    : `${isDur ? 'Total Downtime (min)' : 'Count of Downtime Cases'} by Date`);
+            const totalMin = rows.reduce((a, b) => a + b.duration, 0);
+            $('dtTotalBadge').textContent = isDur ? `${totalMin.toLocaleString()} min (${rows.length} kes)` : `${rows.length.toLocaleString()} kes (${totalMin.toLocaleString()} min)`;
+            $('btnDtCollapseCw')?.classList.toggle('hidden', !(grp === 'cw' && state.dtExpandedCws.size > 0));
+
+            const valOf = r => isDur ? r.duration : 1;
+            const sumRows = arr => arr.reduce((a, b) => a + valOf(b), 0);
+
+            const seriesTotals = {};
+            rows.forEach(r => { seriesTotals[r.content] = (seriesTotals[r.content] || 0) + valOf(r); });
+            const sortedSeries = Object.keys(seriesTotals).sort((a,b) => seriesTotals[b] - seriesTotals[a]);
+            const topSeries = sortedSeries.slice(0, 10);
+            const hasOthers = sortedSeries.length > 10;
+
+            const slots = [];
+            if (grp === 'proc') {
+                const rowsByProc = {};
+                rows.forEach(r => { const p = r.proc || 'Unknown'; (rowsByProc[p] ??= []).push(r); });
+                const grandTot = sumRows(rows);
+                Object.keys(rowsByProc).sort((a,b) => sumRows(rowsByProc[b]) - sumRows(rowsByProc[a])).slice(0, 20).forEach(p => {
+                    const pRows = rowsByProc[p], pSum = sumRows(pRows);
+                    const pct = grandTot ? ((pSum / grandTot) * 100).toFixed(1) : '0.0';
+                    slots.push({ type: 'proc', key: p, weekKey: '', label: [p.length > 22 ? p.slice(0, 20) + '…' : p, `${pct}%`], rows: pRows });
+                });
+            } else if (grp === 'cw') {
+                const cwNums = [...new Set(rows.map(r => r.cw).filter(Boolean))].sort((a,b) => a - b);
+                const rowsByCw = {};
+                rows.forEach(r => { if (!r.cw) return; const wk = String(r.cw); (rowsByCw[wk] ??= []).push(r); });
+                cwNums.forEach(w => {
+                    const wk = String(w), cwLbl = `CW${wk.padStart(2,'0')}`, cwRows = rowsByCw[wk] || [];
+                    if (state.dtExpandedCws.has(wk)) {
+                        [...new Set(cwRows.map(r => r.date))].sort().forEach(dStr => {
+                            slots.push({ type: 'day', key: dStr, weekKey: wk, label: [fmtShortDate(dStr), `↳ ${cwLbl}`], rows: cwRows.filter(r => r.date === dStr) });
+                        });
+                    } else {
+                        slots.push({ type: 'week', key: wk, weekKey: wk, label: cwLbl, rows: cwRows });
+                    }
+                });
+            } else {
+                const dates = [...new Set(rows.map(r => r.date))].sort();
+                const rowsByDate = {};
+                rows.forEach(r => { (rowsByDate[r.date] ??= []).push(r); });
+                dates.forEach(dStr => {
+                    slots.push({ type: 'day', key: dStr, weekKey: '', label: fmtDate(dStr), rows: rowsByDate[dStr] || [] });
+                });
+            }
+
+            state.dtChartMeta = slots.map(sl => ({ type: sl.type, weekKey: sl.weekKey, key: sl.key }));
+            const xLabels = slots.map(sl => sl.label);
+            const slotTotals = slots.map(sl => sumRows(sl.rows));
+
+            const ds = topSeries.map(k => ({
+                type: 'bar', label: k, backgroundColor: getModeColor(k, state.dtAllModes), borderRadius: 2,
+                data: slots.map(sl => sumRows(sl.rows.filter(r => r.content === k)))
+            }));
+            if (hasOthers) {
+                const topSet = new Set(topSeries);
+                ds.push({
+                    type: 'bar', label: 'OTHERS', backgroundColor: '#94a3b8', borderRadius: 2,
+                    data: slots.map(sl => sumRows(sl.rows.filter(r => !topSet.has(r.content))))
+                });
+            }
+            const bm = $('dtBenchmarkInput')?.value;
+            if (bm !== '' && !isNaN(bm) && slots.length) {
+                ds.push({ type: 'line', label: `Target (${bm} ${unit})`, data: slots.map(() => +bm), borderColor: '#ef4444', borderWidth: 2, borderDash: [6,4], pointRadius: 0, order: 0 });
+            }
+
+            makeChart('monitoringDt', 'dtChart', {
+                type: 'bar',
+                data: { labels: xLabels, datasets: ds },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    interaction: { mode: 'nearest', intersect: true },
+                    scales: {
+                        x: { stacked: true, ticks: { color: state.darkMode ? '#e4e4e7' : '#27272a', font: { size: 11, weight: 'bold' } }, grid: { color: state.darkMode ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)' } },
+                        y: { stacked: true, beginAtZero: true, ticks: { precision: 0, color: state.darkMode ? '#e4e4e7' : '#27272a' }, grid: { color: state.darkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)' } }
+                    },
+                    plugins: {
+                        legend: { position: 'right', labels: { color: state.darkMode ? '#e4e4e7' : '#27272a', boxWidth: 12, font: { size: 11 } } },
+                        tooltip: {
+                            mode: 'nearest', intersect: true,
+                            callbacks: {
+                                label: ctx => {
+                                    const val = ctx.parsed.y;
+                                    if (ctx.dataset.type === 'line') return ` ${ctx.dataset.label}`;
+                                    const tot = slotTotals[ctx.dataIndex] || 0;
+                                    const pct = tot > 0 ? ((val / tot) * 100).toFixed(1) : '0.0';
+                                    return ` ${ctx.dataset.label}: ${val} ${unit} (${pct}%)`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+            renderDtHeatmap(rows, isDur);
+        }
+
+        function renderDtHeatmap(rows, isDur) {
+            const wrap = $('dtHeatmapWrap');
+            if (!wrap) return;
+            if (!rows || !rows.length) {
+                wrap.innerHTML = '<div class="p-6 text-center text-xs text-zinc-400">Tiada data untuk dipaparkan dalam Heatmap Matrix.</div>';
+                return;
+            }
+            const cws = [...new Set(rows.map(r => r.cw).filter(Boolean))].sort((a,b) => a - b);
+            const grid = {}, procTotals = {}, cwTotals = {};
+            let maxCell = 0, totalAll = 0;
+            rows.forEach(r => {
+                if (!r.cw) return;
+                const p = r.proc || 'Unknown', w = String(r.cw), val = isDur ? r.duration : 1;
+                (grid[p] ??= {})[w] = (grid[p][w] || 0) + val;
+                procTotals[p] = (procTotals[p] || 0) + val;
+                cwTotals[w] = (cwTotals[w] || 0) + val;
+                totalAll += val;
+                if (grid[p][w] > maxCell) maxCell = grid[p][w];
+            });
+            const procs = Object.keys(procTotals).sort((a,b) => procTotals[b] - procTotals[a]);
+            if (!procs.length || !cws.length) {
+                wrap.innerHTML = '<div class="p-6 text-center text-xs text-zinc-400">Tiada data Process / CW yang sah.</div>';
+                return;
+            }
+            const bm = $('dtBenchmarkInput')?.value;
+            const target = bm !== '' && !isNaN(bm) && +bm > 0 ? +bm : null;
+            const cellStyle = val => {
+                if (!val) return '';
+                if (target !== null) {
+                    if (val > target) return 'background:#fee2e2;color:#991b1b;font-weight:700;';
+                    if (val >= target * 0.6) return 'background:#fef3c7;color:#92400e;font-weight:600;';
+                    return 'background:#dcfce7;color:#166534;font-weight:600;';
+                }
+                const ratio = maxCell > 0 ? val / maxCell : 0;
+                if (ratio > 0.66) return 'background:#fee2e2;color:#991b1b;font-weight:700;';
+                if (ratio > 0.33) return 'background:#fef3c7;color:#92400e;font-weight:600;';
+                return 'background:#dcfce7;color:#166534;font-weight:600;';
+            };
+            const headCws = cws.map(w => {
+                const wk = String(w), active = state.dtSel.cws.has(wk) ? 'bg-yellow-300 text-zinc-950' : '';
+                return `<th onclick="app.toggleDtSlicer('cws','${wk}')" class="p-2 text-center whitespace-nowrap cursor-pointer hover:bg-yellow-100 transition ${active}">CW${wk.padStart(2,'0')}</th>`;
+            }).join('');
+            const bodyRows = procs.map(p => {
+                const pEsc = esc(p).replace(/'/g, "\'");
+                const pActive = state.dtSel.procs.has(p) ? 'bg-yellow-200/80 text-zinc-950' : '';
+                const pct = totalAll ? ((procTotals[p] / totalAll) * 100).toFixed(1) : '0.0';
+                const cells = cws.map(w => {
+                    const wk = String(w), v = grid[p]?.[wk] || 0;
+                    const isSel = state.dtSel.procs.has(p) && state.dtSel.cws.has(wk);
+                    const ring = isSel ? 'outline:2px solid #2563eb;outline-offset:-2px;' : '';
+                    return `<td onclick="app.drillDtHeatmap('${pEsc}','${wk}')" style="${cellStyle(v)}${ring}" class="p-2 text-center border-l border-zinc-200/60 cursor-pointer hover:opacity-80 transition text-xs">${v || '<span class="text-zinc-300">-</span>'}</td>`;
+                }).join('');
+                return `<tr class="border-b border-zinc-200/70">
+                    <td onclick="app.toggleDtSlicer('procs','${pEsc}')" class="p-2 font-semibold whitespace-nowrap sticky left-0 z-10 bg-white border-r border-zinc-200 cursor-pointer hover:text-blue-600 ${pActive}">${esc(p)}</td>
+                    ${cells}
+                    <td class="p-2 text-right font-bold whitespace-nowrap border-l border-zinc-300 bg-zinc-50">${procTotals[p].toLocaleString()}${isDur ? 'm' : ''} <span class="text-[10px] font-semibold text-zinc-500">(${pct}%)</span></td>
+                </tr>`;
+            }).join('');
+            const footCws = cws.map(w => `<td class="p-2 text-center font-bold border-l border-zinc-200/60 bg-zinc-100">${(cwTotals[String(w)] || 0).toLocaleString()}</td>`).join('');
+            wrap.innerHTML = `<table class="w-full text-left border-collapse text-xs">
+                <thead class="sticky top-0 z-20 bg-zinc-100 border-b border-zinc-300 text-zinc-700 font-bold">
+                    <tr>
+                        <th class="p-2 sticky left-0 z-30 bg-zinc-100 border-r border-zinc-300 min-w-[160px]">Process (${isDur ? 'Min' : 'Cases'})</th>
+                        ${headCws}
+                        <th class="p-2 text-right whitespace-nowrap border-l border-zinc-300 bg-zinc-100">Total (%)</th>
+                    </tr>
+                </thead>
+                <tbody>${bodyRows}</tbody>
+                <tfoot class="border-t-2 border-zinc-300 font-bold">
+                    <tr>
+                        <td class="p-2 sticky left-0 z-10 bg-zinc-100 border-r border-zinc-300">Total / CW</td>
+                        ${footCws}
+                        <td class="p-2 text-right border-l border-zinc-300 bg-zinc-100">${totalAll.toLocaleString()}${isDur ? 'm' : ''}</td>
                     </tr>
                 </tfoot>
             </table>`;
@@ -2621,13 +3197,14 @@
         // ================= APP CONTROLLER =================
         window.app = {
             switchTab(tab) {
-                ['operator','dashboard','monitoring','admin'].forEach(k => {
+                ['operator','dashboard','monitoring','monitoringDt','admin'].forEach(k => {
                     $(`section${k[0].toUpperCase()+k.slice(1)}`).classList.toggle('hidden', k !== tab);
                     $(`tab${k[0].toUpperCase()+k.slice(1)}`).className = k === tab ? 'btn btn-dark' : 'btn text-zinc-500 hover:text-zinc-900';
                 });
                 mountExcelBox('');
                 if (tab !== 'admin') this.lockAdmin(true);
                 if (tab === 'monitoring') { ensureChartJS().then(() => { renderMonitoringSlicers(); renderMonitoringChart(); }); return; }
+                if (tab === 'monitoringDt') { ensureChartJS().then(() => { renderDtSlicers(); renderDtChart(); }); return; }
                 this.refreshProjects(tab === 'dashboard');
             },
             registerTheme() {
@@ -2728,6 +3305,51 @@
                 checked ? state.monSelectedModes.add(mode) : state.monSelectedModes.delete(mode);
                 state.monModeFilterActive = state.monSelectedModes.size !== state.monAllModes.length;
                 renderMonModeDropdown(); renderMonitoringChart();
+            },
+            toggleDtSlicer(key, val) {
+                const set = state.dtSel[key];
+                set.has(val) ? set.delete(val) : set.add(val);
+                renderDtSlicers(); renderDtChart();
+            },
+            clearDtSlicer(key) { state.dtSel[key].clear(); renderDtSlicers(); renderDtChart(); },
+            drillDtHeatmap(proc, cw) {
+                const same = state.dtSel.procs.size === 1 && state.dtSel.procs.has(proc) && state.dtSel.cws.size === 1 && state.dtSel.cws.has(cw);
+                state.dtSel.procs.clear(); state.dtSel.cws.clear();
+                if (!same) {
+                    if (proc && proc !== 'Unknown') state.dtSel.procs.add(proc);
+                    if (cw) state.dtSel.cws.add(cw);
+                }
+                renderDtSlicers(); renderDtChart();
+            },
+            resetDtFilters() {
+                Object.values(state.dtSel).forEach(s => s.clear());
+                state.dtModeFilterActive = false; state.dtModeSearch = ''; state.dtExpandedCws.clear();
+                if ($('dtModeSearchInput')) $('dtModeSearchInput').value = '';
+                $('dtModeDropdownMenu')?.classList.add('hidden');
+                $('dtBenchmarkInput').value = '';
+                $('dtGroupSelect').value = 'date';
+                $('dtMetricSelect').value = 'duration';
+                renderDtSlicers(); renderDtChart();
+            },
+            onDtGroupChange() { state.dtExpandedCws.clear(); renderDtChart(); },
+            collapseDtCws() { state.dtExpandedCws.clear(); renderDtChart(); },
+            renderDtMonitoring() { syncDtModes(); renderDtChart(); },
+            toggleDtModeDropdown() {
+                const menu = $('dtModeDropdownMenu');
+                menu.classList.toggle('hidden');
+                if (!menu.classList.contains('hidden')) setTimeout(() => $('dtModeSearchInput')?.focus(), 50);
+            },
+            filterDtModeList(q) { state.dtModeSearch = q; renderDtModeDropdown(); },
+            toggleSingleDtMode(mode, checked) {
+                checked ? state.dtSelectedModes.add(mode) : state.dtSelectedModes.delete(mode);
+                state.dtModeFilterActive = state.dtSelectedModes.size !== state.dtAllModes.length;
+                renderDtModeDropdown(); renderDtChart();
+            },
+            setAllDtModes(selectAll) {
+                const visible = getVisibleDtModes();
+                visible.forEach(m => selectAll ? state.dtSelectedModes.add(m) : state.dtSelectedModes.delete(m));
+                state.dtModeFilterActive = state.dtSelectedModes.size !== state.dtAllModes.length;
+                renderDtModeDropdown(); renderDtChart();
             },
             setAllMonModes(selectAll) {
                 const visible = getVisibleMonModes();
@@ -2845,8 +3467,9 @@
                 ctx.scale(scale, scale);
                 ctx.fillStyle = state.darkMode ? '#1e1e24' : '#ffffff';
                 ctx.fillRect(0, 0, w + pad * 2, h + titleH + pad * 2);
-                const resolvedTitle = titleText || (chartKey === 'monitoring' ? ($('monChartTitle')?.textContent || 'Monitoring_Chart') : 'Chart');
-                const fullTitle = chartKey !== 'monitoring' && state.curProj?.project_title
+                const isMonChart = chartKey === 'monitoring' || chartKey === 'monitoringDt';
+                const resolvedTitle = titleText || (chartKey === 'monitoring' ? ($('monChartTitle')?.textContent || 'Monitoring_YC') : (chartKey === 'monitoringDt' ? ($('dtChartTitle')?.textContent || 'Monitoring_DT') : 'Chart'));
+                const fullTitle = !isMonChart && state.curProj?.project_title
                     ? `${state.curProj.project_title} — ${resolvedTitle}`
                     : resolvedTitle;
                 ctx.fillStyle = state.darkMode ? '#f4f4f5' : '#18181b';
@@ -3169,6 +3792,17 @@
             renderMonitoringChart();
         });
 
+        $('dtChart').addEventListener('dblclick', evt => {
+            if ($('dtGroupSelect').value !== 'cw') return;
+            const ch = state.charts.monitoringDt; if (!ch) return;
+            const pts = ch.getElementsAtEventForMode(evt, 'index', { intersect: false }, true);
+            if (!pts.length) return;
+            const meta = state.dtChartMeta[pts[0].index];
+            if (!meta || !meta.weekKey) return;
+            state.dtExpandedCws.has(meta.weekKey) ? state.dtExpandedCws.delete(meta.weekKey) : state.dtExpandedCws.add(meta.weekKey);
+            renderDtChart();
+        });
+
         // ================= EVENT BINDINGS =================
         $('opThemeSelect').onchange = () => populateOpProjects(true);
         $('dashboardThemeSelect').onchange = () => populateDashProjects(true);
@@ -3212,6 +3846,7 @@
 
         // YC File Upload (Monitoring & Admin)
         $('monFileInput').onchange = e => handleYcFileUpload(e.target.files?.[0], 'monitoring');
+        $('dtFileInput').onchange = e => handleDtFileUpload(e.target.files?.[0]);
         $('adminYcFileInput').onchange = e => handleYcFileUpload(e.target.files?.[0], 'admin');
 
         $('adminForm').onsubmit = async e => {
