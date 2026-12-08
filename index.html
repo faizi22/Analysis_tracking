@@ -53,6 +53,7 @@
         body:not(.dark-mode) #monChartCard .border-zinc-700 { border-color: #e4e4e7 !important; }
         body:not(.dark-mode) #monChartCard #monModeDropdownBtn,
         body:not(.dark-mode) #monChartCard #monGroupSelect,
+        body:not(.dark-mode) #monChartCard #monStackBySelect,
         body:not(.dark-mode) #monChartCard #monBenchmarkInput,
         body:not(.dark-mode) #monChartCard .mon-target-box { background: #f4f4f5 !important; color: #18181b !important; border-color: #d4d4d8 !important; }
     </style>
@@ -527,6 +528,11 @@
                                 <select id="monGroupSelect" onchange="app.onMonGroupChange()" class="bg-zinc-900 text-white border border-zinc-600 rounded-lg px-2.5 py-1.5 text-xs font-semibold outline-none cursor-pointer">
                                     <option value="date">By Date</option>
                                     <option value="cw">By CW</option>
+                                    <option value="model">By Model (Contribution)</option>
+                                </select>
+                                <select id="monStackBySelect" onchange="app.renderMonitoring()" class="bg-zinc-900 text-white border border-zinc-600 rounded-lg px-2.5 py-1.5 text-xs font-semibold outline-none cursor-pointer" title="Tukar pecahan warna bar (NG Mode / Model)">
+                                    <option value="ng">Stack: NG Mode</option>
+                                    <option value="model">Stack: By Model</option>
                                 </select>
                                 <div class="mon-target-box flex items-center gap-1.5 bg-zinc-900 border border-zinc-600 rounded-lg px-2.5 py-1">
                                     <span class="text-[11px] font-bold text-red-500">🎯 Target:</span>
@@ -1701,26 +1707,42 @@
         function renderMonitoringChart() {
             const s = state.monSel;
             const grp = $('monGroupSelect')?.value || 'date';
+            const rawStackBy = $('monStackBySelect')?.value || 'ng';
+            const stackBy = grp === 'model' ? 'ng' : rawStackBy;
+            if ($('monStackBySelect')) $('monStackBySelect').disabled = (grp === 'model');
             const rows = getMonBaseRows().filter(r => state.monSelectedModes.has(r.ng));
 
             const lineTxt = s.lines.size ? `LINE ${[...s.lines].join(', ')}` : 'ALL LINES';
             const procTxt = s.procs.size ? [...s.procs].slice(0, 3).join(' • ') + (s.procs.size > 3 ? ` (+${s.procs.size-3})` : '') : (s.cats.size ? [...s.cats].join(', ') : 'ALL PROCESSES');
             const modelTxt = s.models.size ? ` [${[...s.models].slice(0, 2).join(', ')}${s.models.size > 2 ? ` +${s.models.size-2}` : ''}]` : '';
             $('monChartTitle').textContent = `${lineTxt} — ${procTxt}${modelTxt}`;
-            $('monChartSub').textContent = grp === 'cw'
-                ? 'Count of NG Content by Calendar Week (CW) — 💡 Double-click bar CW untuk pecahkan ikut tarikh'
-                : 'Count of NG Content by Shift Date';
+            $('monChartSub').textContent = grp === 'model'
+                ? 'NG Contribution by Model (disusun tertinggi → terendah, pecahan mengikut NG Mode)'
+                : (grp === 'cw'
+                    ? `Count of NG ${stackBy === 'model' ? 'by Model' : 'Content'} per Calendar Week (CW) — 💡 Double-click bar CW untuk pecahkan ikut tarikh`
+                    : `Count of NG ${stackBy === 'model' ? 'by Model' : 'Content'} by Shift Date`);
             $('monTotalBadge').textContent = `${rows.length} NG`;
             $('btnMonCollapseCw')?.classList.toggle('hidden', !(grp === 'cw' && state.monExpandedCws.size > 0));
 
-            const modeCounts = {};
-            rows.forEach(r => { modeCounts[r.ng] = (modeCounts[r.ng] || 0) + 1; });
-            const sortedModes = Object.keys(modeCounts).sort((a,b) => modeCounts[b] - modeCounts[a]);
-            const topModes = sortedModes.slice(0, 10);
-            const hasOthers = sortedModes.length > 10;
+            const getStackVal = r => stackBy === 'model' ? (r.model || 'Unknown Model') : r.ng;
+            const seriesCounts = {};
+            rows.forEach(r => { const k = getStackVal(r); seriesCounts[k] = (seriesCounts[k] || 0) + 1; });
+            const sortedSeries = Object.keys(seriesCounts).sort((a,b) => seriesCounts[b] - seriesCounts[a]);
+            const topSeries = sortedSeries.slice(0, 10);
+            const hasOthers = sortedSeries.length > 10;
+            const colorList = stackBy === 'model' ? sortedSeries : state.monAllModes;
 
             const slots = [];
-            if (grp === 'cw') {
+            if (grp === 'model') {
+                const rowsByModel = {};
+                rows.forEach(r => { const m = r.model || 'Unknown Model'; (rowsByModel[m] ??= []).push(r); });
+                const sortedModels = Object.keys(rowsByModel).sort((a,b) => rowsByModel[b].length - rowsByModel[a].length);
+                sortedModels.forEach(m => {
+                    const mRows = rowsByModel[m];
+                    const pct = rows.length ? ((mRows.length / rows.length) * 100).toFixed(1) : '0.0';
+                    slots.push({ type: 'model', key: m, weekKey: '', label: [m, `${pct}%`], rows: mRows });
+                });
+            } else if (grp === 'cw') {
                 const cwNums = [...new Set(rows.map(r => r.cw).filter(Boolean))].sort((a,b) => a - b);
                 const rowsByCw = {};
                 rows.forEach(r => { if (!r.cw) return; const wk = String(r.cw); (rowsByCw[wk] ??= []).push(r); });
@@ -1750,17 +1772,18 @@
 
             state.monChartMeta = slots.map(sl => ({ type: sl.type, weekKey: sl.weekKey, key: sl.key }));
             const xLabels = slots.map(sl => sl.label);
+            const slotTotals = slots.map(sl => sl.rows.length);
 
-            const ds = topModes.map(m => ({
-                type: 'bar', label: m, backgroundColor: getModeColor(m, state.monAllModes), borderRadius: 2,
-                data: slots.map(sl => sl.rows.filter(r => r.ng === m).length)
+            const ds = topSeries.map(k => ({
+                type: 'bar', label: k, backgroundColor: getModeColor(k, colorList), borderRadius: 2,
+                data: slots.map(sl => sl.rows.filter(r => getStackVal(r) === k).length)
             }));
 
             if (hasOthers) {
-                const topSet = new Set(topModes);
+                const topSet = new Set(topSeries);
                 ds.push({
                     type: 'bar', label: 'OTHERS', backgroundColor: '#94a3b8', borderRadius: 2,
-                    data: slots.map(sl => sl.rows.filter(r => !topSet.has(r.ng)).length)
+                    data: slots.map(sl => sl.rows.filter(r => !topSet.has(getStackVal(r))).length)
                 });
             }
             const bm = $('monBenchmarkInput')?.value;
@@ -1780,7 +1803,18 @@
                     },
                     plugins: {
                         legend: { position: 'right', labels: { color: state.darkMode ? '#e4e4e7' : '#27272a', boxWidth: 12, font: { size: 11 } } },
-                        tooltip: { mode: 'nearest', intersect: true }
+                        tooltip: {
+                            mode: 'nearest', intersect: true,
+                            callbacks: {
+                                label: ctx => {
+                                    const val = ctx.parsed.y;
+                                    if (ctx.dataset.type === 'line') return ` ${ctx.dataset.label}: ${val}`;
+                                    const tot = slotTotals[ctx.dataIndex] || 0;
+                                    const pct = tot > 0 ? ((val / tot) * 100).toFixed(1) : '0.0';
+                                    return ` ${ctx.dataset.label}: ${val} NG (${pct}%)`;
+                                }
+                            }
+                        }
                     }
                 }
             });
@@ -2552,6 +2586,7 @@
                 $('monModeDropdownMenu')?.classList.add('hidden');
                 $('monBenchmarkInput').value = '';
                 $('monGroupSelect').value = 'date';
+                if ($('monStackBySelect')) { $('monStackBySelect').value = 'ng'; $('monStackBySelect').disabled = false; }
                 renderMonitoringSlicers(); renderMonitoringChart();
             },
             onMonGroupChange() {
