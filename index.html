@@ -230,7 +230,7 @@
                             <span id="dashTargetLabel" class="text-[11px] font-bold text-red-700">🎯 Weekly Target:</span>
                             <input type="number" step="any" min="0" id="dashBenchmarkInput" placeholder="e.g. 5" class="w-16 bg-white border border-red-200 rounded px-1.5 py-0.5 text-xs font-semibold outline-none">
                         </div>
-                        <button type="button" id="btnTelegramCfg" onclick="app.openTelegramModal()" class="btn btn-soft py-1 text-xs" title="Tetapan Notifikasi Telegram (Sync ke semua peranti)">🔔 Telegram</button>
+                        <button type="button" id="btnTelegramCfg" onclick="app.openTelegramModal()" class="hidden btn btn-soft py-1 text-xs" title="Tetapan Notifikasi Telegram (Sync ke semua peranti)">🔔 Telegram</button>
                         <select id="ngGroupSelect" class="inp w-auto bg-zinc-50 text-xs font-semibold">
                             <option value="weekly">Weekly View (CW + Month)</option>
                             <option value="daily">Daily View (Date + CW)</option>
@@ -742,6 +742,7 @@
             R2_KEY: '1c316fa926f2c55f9045723053f1ff5e',
             R2_SEC: 'b693f06bc513d1eb5b7586d32b3883f6182c775f6c35af5fd8f7efa5457b2a80',
             ACT_MODE: '__ACTION_TAKEN__',
+            TG_PASS: 'faizi22',
             PREFS_KEY: 'ng_tracker_dash_prefs_v2',
             TG_KEY: 'ng_tracker_telegram_cfg_v1',
             TG_SENT_KEY: 'ng_tracker_telegram_sent_v1',
@@ -773,7 +774,7 @@
             projects: [], rawRecs: [], actions: [], filtered: [], filteredActions: [], visibleActions: [],
             curProj: null, modeCounts: {}, allModes: [], selectedModes: new Set(), modeSearch: '',
             hiddenActionIds: new Set(),
-            dashExpandedCws: new Set(), dashStackMeta: [], dashTargets: { daily: '', weekly: '' }, logsPage: 1, dashReqId: 0, appSettingsId: null,
+            dashExpandedCws: new Set(), dashStackMeta: [], dashTargets: { daily: '', weekly: '' }, logsPage: 1, dashReqId: 0, appSettingsId: null, tgUnlocked: false,
             excelRows: [], excelNewModes: [], excelSlot: '',
             editProjId: null, editActId: null, modalNgId: null, rmReport: false,
             selectedIds: new Set(), lastIdx: -1, inlineEdit: false, dirtyMap: {},
@@ -1034,7 +1035,7 @@
             }
         }
 
-        // ================= TELEGRAM BOT NOTIFICATION (DASHBOARD DAILY TARGET ONLY) =================
+        // ================= TELEGRAM BOT NOTIFICATION (STEALTH MODE — ONLY VISIBLE WITH faizi22) =================
         function getTgCfg() {
             try { return JSON.parse(localStorage.getItem(CFG.TG_KEY) || '{}'); } catch { return {}; }
         }
@@ -1046,7 +1047,7 @@
             if (!btn) return;
             const tg = getTgCfg();
             const active = !!(tg.enabled && tg.token && tg.chatId);
-            btn.className = active ? 'btn btn-soft-green py-1 text-xs' : 'btn btn-soft py-1 text-xs';
+            btn.className = `${state.tgUnlocked ? '' : 'hidden '}btn ${active ? 'btn-soft-green' : 'btn-soft'} py-1 text-xs`;
             btn.textContent = active ? '🔔 Telegram (ON)' : '🔔 Telegram';
         }
         async function sendTelegramMsg(token, chatId, text) {
@@ -1100,7 +1101,7 @@
 
             try {
                 await sendTelegramMsg(tg.token, tg.chatId, msg);
-                showAlert(`🔔 Notifikasi Telegram dihantar! Daily NG (${dayCount}) melebihi target (${dailyTarget}) pada ${fmtDate(latestDate)}.`);
+                if (state.tgUnlocked) showAlert(`🔔 Notifikasi Telegram dihantar! Daily NG (${dayCount}) melebihi target (${dailyTarget}) pada ${fmtDate(latestDate)}.`);
             } catch (err) {
                 delete sentMap[sentKey];
                 try { localStorage.setItem(CFG.TG_SENT_KEY, JSON.stringify(sentMap)); } catch {}
@@ -2419,7 +2420,7 @@
                     $(`tab${k[0].toUpperCase()+k.slice(1)}`).className = k === tab ? 'btn btn-dark' : 'btn text-zinc-500 hover:text-zinc-900';
                 });
                 mountExcelBox('');
-                if (tab !== 'admin') this.lockAdmin();
+                if (tab !== 'admin') this.lockAdmin(true);
                 if (tab === 'monitoring') { ensureChartJS().then(() => { renderMonitoringSlicers(); renderMonitoringChart(); }); return; }
                 this.refreshProjects(tab === 'dashboard');
             },
@@ -2570,6 +2571,7 @@
                 showAlert('Semua tapisan projek dikembalikan ke tetapan asal.');
             },
             openTelegramModal() {
+                if (!state.tgUnlocked) return;
                 const tg = getTgCfg();
                 $('tgBotToken').value = tg.token || '';
                 $('tgChatId').value = tg.chatId || '';
@@ -2610,14 +2612,22 @@
             closeExcelBox() { mountExcelBox(''); },
                        toggleParamType(i) { const b = $(`adminParamTypeBtn${i}`); setParamBtn(b, b.dataset.type === 'number' ? 'text' : 'number'); },
             verifyAdmin() {
-                if ($('adminPassword').value === CFG.ADMIN_PASS) {
+                const pw = $('adminPassword').value;
+                if (pw === CFG.ADMIN_PASS || pw === CFG.TG_PASS) {
+                    state.tgUnlocked = (pw === CFG.TG_PASS);
+                    updateTgBtnBadge();
                     $('adminPassword').value = ''; $('adminLoginBox').classList.add('hidden'); $('adminContentWrap').classList.remove('hidden'); $('btnLockAdmin').classList.remove('hidden');
                     this.refreshProjects(false);
                     renderAdminYcModes();
-                } else showAlert('Wrong password!', 'error');
+                } else {
+                    state.tgUnlocked = false;
+                    updateTgBtnBadge();
+                    showAlert('Wrong password!', 'error');
+                }
             },
-            lockAdmin() {
+            lockAdmin(keepTg = false) {
                 $('adminPassword').value = ''; $('adminLoginBox').classList.remove('hidden'); $('adminContentWrap').classList.add('hidden'); $('btnLockAdmin').classList.add('hidden');
+                if (!keepTg) { state.tgUnlocked = false; updateTgBtnBadge(); }
                 if (state.editProjId) this.cancelEditProject();
             },
             cancelEditProject() {
