@@ -544,6 +544,25 @@
                         </div>
                         <div class="h-[26rem]"><canvas id="monitoringChart"></canvas></div>
                     </div>
+
+                    <!-- Model × CW Heatmap Matrix Card -->
+                    <div id="monHeatmapCard" class="card overflow-hidden">
+                        <div class="p-3.5 border-b border-zinc-200 bg-zinc-50/80 flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h3 class="text-sm font-bold">🔥 Model × CW Heatmap Matrix</h3>
+                                <p class="text-[11px] text-zinc-500">Klik mana-mana sel (Model + CW) atau nama Model untuk <b>drill down</b> graf di atas. Klik semula untuk reset pilihan sel.</p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2 text-[10px] font-bold">
+                                <span class="px-2 py-0.5 rounded bg-zinc-100 text-zinc-400 border border-zinc-200">- = 0</span>
+                                <span class="px-2 py-0.5 rounded border" style="background:#dcfce7;color:#166534;border-color:#86efac">Low</span>
+                                <span class="px-2 py-0.5 rounded border" style="background:#fef3c7;color:#92400e;border-color:#fcd34d">Med</span>
+                                <span class="px-2 py-0.5 rounded border" style="background:#fee2e2;color:#991b1b;border-color:#fca5a5">High</span>
+                            </div>
+                        </div>
+                        <div id="monHeatmapWrap" class="overflow-x-auto max-h-96">
+                            <div class="p-6 text-center text-xs text-zinc-400">Muat naik fail YC untuk melihat Heatmap Matrix Model × CW.</div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </section>
@@ -1818,6 +1837,93 @@
                     }
                 }
             });
+            renderMonitoringHeatmap(rows);
+        }
+
+        function renderMonitoringHeatmap(rows) {
+            const wrap = $('monHeatmapWrap');
+            if (!wrap) return;
+            if (!rows || !rows.length) {
+                wrap.innerHTML = '<div class="p-6 text-center text-xs text-zinc-400">Tiada data untuk dipaparkan dalam Heatmap Matrix.</div>';
+                return;
+            }
+            const cws = [...new Set(rows.map(r => r.cw).filter(Boolean))].sort((a,b) => a - b);
+            const grid = {}, modelTotals = {}, cwTotals = {};
+            let maxCell = 0;
+            rows.forEach(r => {
+                if (!r.cw) return;
+                const m = r.model || 'Unknown Model';
+                const w = String(r.cw);
+                (grid[m] ??= {})[w] = (grid[m][w] || 0) + 1;
+                modelTotals[m] = (modelTotals[m] || 0) + 1;
+                cwTotals[w] = (cwTotals[w] || 0) + 1;
+                if (grid[m][w] > maxCell) maxCell = grid[m][w];
+            });
+            const models = Object.keys(modelTotals).sort((a,b) => modelTotals[b] - modelTotals[a]);
+            if (!models.length || !cws.length) {
+                wrap.innerHTML = '<div class="p-6 text-center text-xs text-zinc-400">Tiada data Model / CW yang sah.</div>';
+                return;
+            }
+            const totalAll = rows.length;
+            const bm = $('monBenchmarkInput')?.value;
+            const target = bm !== '' && !isNaN(bm) && +bm > 0 ? +bm : null;
+
+            const cellStyle = val => {
+                if (!val) return '';
+                if (target !== null) {
+                    if (val > target) return 'background:#fee2e2;color:#991b1b;font-weight:700;';
+                    if (val >= target * 0.6) return 'background:#fef3c7;color:#92400e;font-weight:600;';
+                    return 'background:#dcfce7;color:#166534;font-weight:600;';
+                }
+                const ratio = maxCell > 0 ? val / maxCell : 0;
+                if (ratio > 0.66) return 'background:#fee2e2;color:#991b1b;font-weight:700;';
+                if (ratio > 0.33) return 'background:#fef3c7;color:#92400e;font-weight:600;';
+                return 'background:#dcfce7;color:#166534;font-weight:600;';
+            };
+
+            const headCws = cws.map(w => {
+                const wk = String(w);
+                const active = state.monSel.cws.has(wk) ? 'bg-yellow-300 text-zinc-950' : '';
+                return `<th onclick="app.toggleMonSlicer('cws','${wk}')" class="p-2 text-center whitespace-nowrap cursor-pointer hover:bg-yellow-100 transition ${active}" title="Klik untuk tapis CW${wk.padStart(2,'0')}">CW${wk.padStart(2,'0')}</th>`;
+            }).join('');
+
+            const bodyRows = models.map(m => {
+                const mEsc = esc(m).replace(/'/g, "\'");
+                const mActive = state.monSel.models.has(m) ? 'bg-yellow-200/80 text-zinc-950' : '';
+                const pct = totalAll ? ((modelTotals[m] / totalAll) * 100).toFixed(1) : '0.0';
+                const cells = cws.map(w => {
+                    const wk = String(w);
+                    const v = grid[m]?.[wk] || 0;
+                    const isSel = state.monSel.models.has(m) && state.monSel.cws.has(wk);
+                    const ring = isSel ? 'outline:2px solid #2563eb;outline-offset:-2px;' : '';
+                    return `<td onclick="app.drillMonHeatmap('${mEsc}','${wk}')" style="${cellStyle(v)}${ring}" class="p-2 text-center border-l border-zinc-200/60 cursor-pointer hover:opacity-80 transition text-xs">${v || '<span class="text-zinc-300">-</span>'}</td>`;
+                }).join('');
+                return `<tr class="border-b border-zinc-200/70">
+                    <td onclick="app.toggleMonSlicer('models','${mEsc}')" class="p-2 font-semibold whitespace-nowrap sticky left-0 z-10 bg-white border-r border-zinc-200 cursor-pointer hover:text-blue-600 ${mActive}" title="Klik untuk tapis Model ini">${esc(m)}</td>
+                    ${cells}
+                    <td class="p-2 text-right font-bold whitespace-nowrap border-l border-zinc-300 bg-zinc-50">${modelTotals[m]} <span class="text-[10px] font-semibold text-zinc-500">(${pct}%)</span></td>
+                </tr>`;
+            }).join('');
+
+            const footCws = cws.map(w => `<td class="p-2 text-center font-bold border-l border-zinc-200/60 bg-zinc-100">${cwTotals[String(w)] || 0}</td>`).join('');
+
+            wrap.innerHTML = `<table class="w-full text-left border-collapse text-xs">
+                <thead class="sticky top-0 z-20 bg-zinc-100 border-b border-zinc-300 text-zinc-700 font-bold">
+                    <tr>
+                        <th class="p-2 sticky left-0 z-30 bg-zinc-100 border-r border-zinc-300 min-w-[140px]">Model</th>
+                        ${headCws}
+                        <th class="p-2 text-right whitespace-nowrap border-l border-zinc-300 bg-zinc-100">Total (%)</th>
+                    </tr>
+                </thead>
+                <tbody>${bodyRows}</tbody>
+                <tfoot class="border-t-2 border-zinc-300 font-bold">
+                    <tr>
+                        <td class="p-2 sticky left-0 z-10 bg-zinc-100 border-r border-zinc-300">Total / CW</td>
+                        ${footCws}
+                        <td class="p-2 text-right border-l border-zinc-300 bg-zinc-100">${totalAll}</td>
+                    </tr>
+                </tfoot>
+            </table>`;
         }
 
         // ================= ADMIN LINE > PROCESS > CATEGORY + YC INTERLOCK NG MODES =================
@@ -2577,6 +2683,16 @@
                 renderMonitoringSlicers(); renderMonitoringChart();
             },
             clearMonSlicer(key) { state.monSel[key].clear(); renderMonitoringSlicers(); renderMonitoringChart(); },
+            drillMonHeatmap(model, cw) {
+                const same = state.monSel.models.size === 1 && state.monSel.models.has(model) && state.monSel.cws.size === 1 && state.monSel.cws.has(cw);
+                state.monSel.models.clear();
+                state.monSel.cws.clear();
+                if (!same) {
+                    if (model && model !== 'Unknown Model') state.monSel.models.add(model);
+                    if (cw) state.monSel.cws.add(cw);
+                }
+                renderMonitoringSlicers(); renderMonitoringChart();
+            },
             resetMonFilters() {
                 Object.values(state.monSel).forEach(s => s.clear());
                 state.monModeFilterActive = false;
