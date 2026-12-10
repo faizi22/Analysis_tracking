@@ -454,11 +454,6 @@
                     </label>
                     <button type="button" onclick="app.resetMonFilters()" class="btn btn-soft-amber">↺ Reset Slicers</button>
                 </div>
-                <div class="w-full pt-2.5 mt-1 border-t border-zinc-800 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                    <span class="text-[11px] font-bold text-yellow-400 shrink-0">🔗 Link SharePoint (YC):</span>
-                    <input type="url" id="monSpUrlInput" placeholder="Tampal pautan SharePoint YC T131.xlsx (auto-baca tab Raw Data)..." class="flex-1 bg-zinc-800 text-white border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs outline-none focus:border-yellow-400">
-                    <button type="button" id="btnLoadYcUrl" onclick="app.loadYcFromUrl()" class="btn btn-blue shrink-0">⚡ Load SharePoint</button>
-                </div>
             </div>
 
             <!-- Main Monitoring Grid: Left Slicers + Right Process & Dark Chart -->
@@ -601,11 +596,6 @@
                         <input type="file" id="dtFileInput" accept=".xlsx,.xls,.csv" class="hidden">
                     </label>
                     <button type="button" onclick="app.resetDtFilters()" class="btn btn-soft-amber">↺ Reset Slicers</button>
-                </div>
-                <div class="w-full pt-2.5 mt-1 border-t border-zinc-800 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                    <span class="text-[11px] font-bold text-orange-400 shrink-0">🔗 Link SharePoint (DT):</span>
-                    <input type="url" id="dtSpUrlInput" placeholder="Tampal pautan SharePoint DT T131.xlsx (auto-baca tab Raw Data)..." class="flex-1 bg-zinc-800 text-white border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs outline-none focus:border-orange-400">
-                    <button type="button" id="btnLoadDtUrl" onclick="app.loadDtFromUrl()" class="btn btn-blue shrink-0">⚡ Load SharePoint</button>
                 </div>
             </div>
 
@@ -965,8 +955,6 @@
             TG_KEY: 'ng_tracker_telegram_cfg_v1',
             TG_SENT_KEY: 'ng_tracker_telegram_sent_v1',
             THEME_MODE_KEY: 'ng_tracker_theme_mode_v1',
-            SP_YC_URL_KEY: 'ng_tracker_sp_yc_url_v1',
-            SP_DT_URL_KEY: 'ng_tracker_sp_dt_url_v1',
             APP_SET_TITLE: '__APP_SETTINGS__',
             LOGS_PAGE_SIZE: 100,
             LAST_PROJ_KEY: 'ng_tracker_last_dash_proj',
@@ -1553,9 +1541,7 @@
 
         function pickMonitoringData(wb) {
             let best = null;
-            const exactRaw = wb.SheetNames.find(n => /^raw[\s_-]*data$/i.test(n.trim()));
-            const sheetsToScan = exactRaw ? [exactRaw] : wb.SheetNames;
-            for (const name of sheetsToScan) {
+            for (const name of wb.SheetNames) {
                 const ws = wb.Sheets[name];
                 const info = findHeaderRowInSheet(ws);
                 const nameBonus = /raw.?data|ng.?data|ng.?logs/i.test(name) ? 3 : 0;
@@ -1623,9 +1609,7 @@
 
         function pickDataSheet(wb) {
             let best = null;
-            const exactRaw = wb.SheetNames.find(n => /^raw[\s_-]*data$/i.test(n.trim()));
-            const sheetsToScan = exactRaw ? [exactRaw] : wb.SheetNames;
-            for (const name of sheetsToScan) {
+            for (const name of wb.SheetNames) {
                 const ws = wb.Sheets[name];
                 const info = findHeaderRowInSheet(ws);
                 const nameBonus = /raw.?data|ng.?data|ng.?logs/i.test(name) ? 3 : 0;
@@ -2214,35 +2198,6 @@
                 };
                 reader.readAsArrayBuffer(file);
             }, 80);
-        }
-
-
-        function normalizeSharePointUrl(rawUrl) {
-            let u = String(rawUrl || '').trim();
-            if (!u) return '';
-            if (/sharepoint\.com|1drv\.ms|onedrive\.live\.com/i.test(u) && !/[?&]download=1/i.test(u)) {
-                u += (u.includes('?') ? '&' : '?') + 'download=1';
-            }
-            return u;
-        }
-
-        async function fetchWorkbookFromUrl(rawUrl) {
-            const url = normalizeSharePointUrl(rawUrl);
-            let res;
-            try {
-                res = await fetch(url, { mode: 'cors', credentials: 'include' });
-            } catch {
-                res = await fetch(url, { mode: 'cors' });
-            }
-            if (!res.ok) throw new Error(`HTTP ${res.status} — gagal muat turun fail dari pautan.`);
-            const ct = (res.headers.get('content-type') || '').toLowerCase();
-            const buf = await res.arrayBuffer();
-            const headTxt = new TextDecoder().decode(buf.slice(0, 200)).trim().toLowerCase();
-            if (ct.includes('text/html') || headTxt.startsWith('<!doctype') || headTxt.startsWith('<html')) {
-                throw new Error('Pautan SharePoint memulangkan halaman log masuk (HTML), bukan fail Excel. Pastikan pautan ditetapkan kepada "Anyone with the link" atau muat naik fail Excel secara manual.');
-            }
-            await Promise.all([ensureXLSX(), ensureChartJS()]);
-            return XLSX.read(new Uint8Array(buf), { type: 'array', cellFormula: false, cellHTML: false, cellText: false, cellDates: true });
         }
 
         function getDtBaseRows() {
@@ -3366,61 +3321,6 @@
                 }
                 renderDtSlicers(); renderDtChart();
             },
-            async loadYcFromUrl() {
-                const rawUrl = $('monSpUrlInput')?.value.trim();
-                if (!rawUrl) return showAlert('Sila masukkan pautan SharePoint Excel YC dahulu.', 'error');
-                try { localStorage.setItem(CFG.SP_YC_URL_KEY, rawUrl); } catch {}
-                const btn = $('btnLoadYcUrl');
-                if (btn) { btn.disabled = true; btn.textContent = '⏳ Loading...'; }
-                $('monDataStatus').textContent = '⏳ Memuat turun fail YC dari SharePoint (Tab Raw Data)...';
-                try {
-                    const wb = await fetchWorkbookFromUrl(rawUrl);
-                    const parsed = pickMonitoringData(wb);
-                    if (!parsed || !parsed.monData || !parsed.monData.length) {
-                        throw new Error('Tiada data ditemui atau kolum "NG Content" tidak dijumpai dalam tab Raw Data.');
-                    }
-                    state.monData = parsed.monData;
-                    Object.values(state.monSel).forEach(s => s.clear());
-                    state.monModeFilterActive = false; state.monModeSearch = ''; state.monExpandedCws.clear();
-                    if ($('monModeSearchInput')) $('monModeSearchInput').value = '';
-                    $('monDataStatus').textContent = `✅ ${state.monData.length.toLocaleString()} rekod dimuatkan daripada SharePoint [Tab: ${parsed.sheetName} • Baris ${parsed.headerRowNum}]`;
-                    renderMonitoringSlicers(); renderMonitoringChart(); renderAdminYcModes();
-                    showAlert(`Berjaya muat data YC (${state.monData.length.toLocaleString()} rekod) dari tab "${parsed.sheetName}"!`);
-                } catch (err) {
-                    $('monDataStatus').textContent = '❌ Gagal baca dari SharePoint. Sila guna butang Upload Excel jika pautan disekat CORS/Login.';
-                    showAlert('SharePoint YC: ' + err.message, 'error');
-                } finally {
-                    if (btn) { btn.disabled = false; btn.textContent = '⚡ Load SharePoint'; }
-                }
-            },
-            async loadDtFromUrl() {
-                const rawUrl = $('dtSpUrlInput')?.value.trim();
-                if (!rawUrl) return showAlert('Sila masukkan pautan SharePoint Excel DT dahulu.', 'error');
-                try { localStorage.setItem(CFG.SP_DT_URL_KEY, rawUrl); } catch {}
-                const btn = $('btnLoadDtUrl');
-                if (btn) { btn.disabled = true; btn.textContent = '⏳ Loading...'; }
-                $('dtDataStatus').textContent = '⏳ Memuat turun fail DT dari SharePoint (Tab Raw Data)...';
-                try {
-                    const wb = await fetchWorkbookFromUrl(rawUrl);
-                    const parsed = pickDtData(wb);
-                    if (!parsed || !parsed.dtData || !parsed.dtData.length) {
-                        throw new Error('Tiada data ditemui atau kolum "DOWNTIME CONTENT" / "DURATION" tidak dijumpai dalam tab Raw Data.');
-                    }
-                    state.dtData = parsed.dtData;
-                    Object.values(state.dtSel).forEach(s => s.clear());
-                    state.dtModeFilterActive = false; state.dtModeSearch = ''; state.dtExpandedCws.clear();
-                    if ($('dtModeSearchInput')) $('dtModeSearchInput').value = '';
-                    const totMin = state.dtData.reduce((a, b) => a + b.duration, 0);
-                    $('dtDataStatus').textContent = `✅ ${state.dtData.length.toLocaleString()} kes (${totMin.toLocaleString()} min) dimuatkan daripada SharePoint [Tab: ${parsed.sheetName} • Baris ${parsed.headerRowNum}]`;
-                    renderDtSlicers(); renderDtChart();
-                    showAlert(`Berjaya muat data DT (${state.dtData.length.toLocaleString()} kes) dari tab "${parsed.sheetName}"!`);
-                } catch (err) {
-                    $('dtDataStatus').textContent = '❌ Gagal baca dari SharePoint. Sila guna butang Upload Excel jika pautan disekat CORS/Login.';
-                    showAlert('SharePoint DT: ' + err.message, 'error');
-                } finally {
-                    if (btn) { btn.disabled = false; btn.textContent = '⚡ Load SharePoint'; }
-                }
-            },
             resetDtFilters() {
                 Object.values(state.dtSel).forEach(s => s.clear());
                 state.dtModeFilterActive = false; state.dtModeSearch = ''; state.dtExpandedCws.clear();
@@ -4049,10 +3949,6 @@
             XLSX.writeFile(wb, `${(state.curProj.project_title || 'Project').replace(/\s+/g,'_')}_NG_Data.xlsx`);
         };
 
-        try {
-            if ($('monSpUrlInput')) $('monSpUrlInput').value = localStorage.getItem(CFG.SP_YC_URL_KEY) || '';
-            if ($('dtSpUrlInput')) $('dtSpUrlInput').value = localStorage.getItem(CFG.SP_DT_URL_KEY) || '';
-        } catch {}
         initThemeMode(); initAdminDropdowns(); setNow(); syncDashTargetUI(); updateTgBtnBadge(); app.refreshProjects(false);
     })();
     </script>
