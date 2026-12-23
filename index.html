@@ -456,8 +456,75 @@
                 </div>
             </div>
 
-            <!-- Main Monitoring Grid: Left Slicers + Right Process & Dark Chart -->
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <!-- Morning Briefing YC Section: Double-Click Title Toggle, Multi-Select Date Dropdown, Line Filter, Sorted by Date then NG Qty Descending -->
+            <div id="monBriefingCard" class="hidden card p-4 bg-yellow-50/70 border border-yellow-300 rounded-xl space-y-3 transition-all duration-200">
+                <div ondblclick="if(!['SELECT','OPTION','BUTTON','INPUT','LABEL'].includes(event.target.tagName) && !event.target.closest('#monBriefingDateWrap'))app.toggleSection('monBriefingBody','monBriefingToggleHint')" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-yellow-300 cursor-pointer select-none" title="Double-click pada tajuk untuk sembunyi / papar">
+                    <div class="flex items-center gap-2">
+                        <span class="px-2 py-0.5 text-[10px] font-bold uppercase bg-yellow-400 text-zinc-950 rounded">Briefing Pagi YC</span>
+                        <h3 class="text-sm font-bold text-yellow-950">📢 Briefing Pagi YC — Laporan NG</h3>
+                        <span id="monBriefingToggleHint" class="text-[11px] font-semibold text-yellow-900 bg-white px-2 py-0.5 rounded border border-yellow-300">Double-click untuk sembunyi ▴</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="flex items-center gap-1">
+                            <span class="text-[11px] font-bold text-yellow-950">Tarikh:</span>
+                            <div id="monBriefingDateWrap" class="relative">
+                                <button type="button" id="monBriefingDateBtn" onclick="app.toggleMonBriefingDateDropdown()" class="inp py-1 px-2 text-xs min-w-[155px] bg-white border-yellow-400 font-semibold text-zinc-900 flex items-center justify-between gap-2 cursor-pointer">
+                                    <span id="monBriefingDateLabel" class="truncate max-w-[150px]">Pilih Tarikh</span>
+                                    <span class="text-[10px] text-yellow-800">▼</span>
+                                </button>
+                                <div id="monBriefingDateMenu" class="hidden absolute right-0 mt-1.5 w-60 bg-white text-zinc-800 border border-yellow-300 rounded-xl shadow-xl z-40 overflow-hidden">
+                                    <div class="px-3 py-2 bg-yellow-50 border-b border-yellow-200 flex items-center justify-between text-[11px]">
+                                        <span class="font-bold text-yellow-950">Pilih Tarikh (Multiple)</span>
+                                        <div class="flex gap-2">
+                                            <button type="button" onclick="app.setAllMonBriefingDates(true)" class="text-blue-600 font-semibold hover:underline">All</button>
+                                            <span class="text-yellow-300">|</span>
+                                            <button type="button" onclick="app.setAllMonBriefingDates(false)" class="text-red-600 font-semibold hover:underline">Clear</button>
+                                        </div>
+                                    </div>
+                                    <div class="p-2 border-b border-zinc-100 bg-white">
+                                        <input type="text" id="monBriefingDateSearch" placeholder="🔍 Cari tarikh..." oninput="app.filterMonBriefingDateList(this.value)" class="inp py-1 px-2 text-xs text-zinc-800">
+                                    </div>
+                                    <div id="monBriefingDateList" class="max-h-56 overflow-y-auto p-1.5 space-y-0.5 text-xs"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1">
+                            <span class="text-[11px] font-bold text-yellow-950">Line:</span>
+                            <select id="monBriefingLineSelect" onchange="app.renderMonMorningBriefing(null, true)" class="inp py-1 px-2 text-xs w-32 bg-white border-yellow-400 font-semibold text-zinc-900 outline-none"></select>
+                        </div>
+                    </div>
+                </div>
+                <div id="monBriefingBody" class="overflow-x-auto" onclick="event.stopPropagation();">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr class="bg-yellow-100 text-yellow-950 border-b border-yellow-300 font-bold">
+                                <th class="p-2">Line</th>
+                                <th class="p-2">Tarikh (Date)</th>
+                                <th class="p-2">Process</th>
+                                <th class="p-2">Model</th>
+                                <th class="p-2">NG Content</th>
+                                <th class="p-2 text-right">Qty (NG)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="monBriefingTableBody" class="divide-y divide-yellow-100">
+                            <tr><td colspan="6" class="p-3 text-center text-zinc-500">Tiada data YC terbaru. Muat naik fail YC dahulu.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Trend Section (YC): Collapsed by Default, Double-Click Title to Auto Hide / Auto Show -->
+            <div id="monTrendCard" class="card overflow-hidden">
+                <div ondblclick="app.toggleSection('monTrendBody','monTrendToggleHint')" class="p-3.5 border-b border-zinc-200 bg-zinc-50 flex items-center justify-between gap-2 cursor-pointer select-none" title="Double-click pada tajuk untuk sembunyi / papar">
+                    <div class="flex items-center gap-2">
+                        <span class="px-2 py-0.5 text-[10px] font-bold uppercase bg-zinc-800 text-yellow-400 rounded">Trend</span>
+                        <h2 class="text-sm sm:text-base font-bold">📈 Trend</h2>
+                    </div>
+                    <span id="monTrendToggleHint" class="text-[11px] font-semibold text-zinc-500 bg-white px-2 py-0.5 rounded border border-zinc-200">Double-click untuk papar ▾</span>
+                </div>
+                <div id="monTrendBody" class="hidden p-4">
+                    <!-- Main Monitoring Grid: Left Slicers + Right Process & Dark Chart -->
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
                 <!-- Left Slicer Column -->
                 <div class="lg:col-span-3 space-y-3">
                     <!-- Line Slicer -->
@@ -573,6 +640,8 @@
                             <div class="p-6 text-center text-xs text-zinc-400">Muat naik fail YC untuk melihat Heatmap Matrix Model × CW.</div>
                         </div>
                     </div>
+                </div>
+            </div>
                 </div>
             </div>
         </section>
@@ -1063,7 +1132,8 @@
             dtData: [], dtSel: { lines: new Set(), cats: new Set(), repairs: new Set(), cws: new Set(), procs: new Set() },
             dtAllModes: [], dtModeTotals: {}, dtSelectedModes: new Set(), dtModeSearch: '', dtModeFilterActive: false,
             dtExpandedCws: new Set(), dtChartMeta: [],
-            dtBriefingAllDates: [], dtBriefingSelectedDates: new Set(), dtBriefingDateSearch: '', 
+            dtBriefingAllDates: [], dtBriefingSelectedDates: new Set(), dtBriefingDateSearch: '',
+            monBriefingAllDates: [], monBriefingSelectedDates: new Set(), monBriefingDateSearch: '', 
             charts: {}, scripts: {}, pluginReady: false
         };
 
@@ -1487,6 +1557,8 @@
             if (dtWrap && !dtWrap.contains(e.target)) $('dtModeDropdownMenu')?.classList.add('hidden');
             const dtBWrap = $('dtBriefingDateWrap');
             if (dtBWrap && !dtBWrap.contains(e.target)) $('dtBriefingDateMenu')?.classList.add('hidden');
+            const monBWrap = $('monBriefingDateWrap');
+            if (monBWrap && !monBWrap.contains(e.target)) $('monBriefingDateMenu')?.classList.add('hidden');
         });
 
         // ================= CLOUDFLARE R2 UPLOADER =================
@@ -2091,6 +2163,107 @@
                 }
             });
             renderMonitoringHeatmap(rows);
+            renderMonMorningBriefing(rows);
+        }
+
+        function getVisibleMonBriefingDates() {
+            const q = state.monBriefingDateSearch.trim().toLowerCase();
+            return q ? state.monBriefingAllDates.filter(d => d.toLowerCase().includes(q) || fmtDate(d).toLowerCase().includes(q)) : state.monBriefingAllDates;
+        }
+
+        function renderMonBriefingDateDropdown() {
+            const total = state.monBriefingAllDates.length, selCount = state.monBriefingSelectedDates.size;
+            let lbl = 'Pilih Tarikh';
+            if (total === 0) lbl = 'Tiada Tarikh';
+            else if (selCount === 0) lbl = '0 Tarikh Dipilih';
+            else if (selCount === total) lbl = `Semua Tarikh (${total})`;
+            else if (selCount === 1) lbl = fmtDate([...state.monBriefingSelectedDates][0]);
+            else lbl = `${selCount} Tarikh Dipilih`;
+            if ($('monBriefingDateLabel')) $('monBriefingDateLabel').textContent = lbl;
+
+            const visible = getVisibleMonBriefingDates();
+            if ($('monBriefingDateList')) {
+                $('monBriefingDateList').innerHTML = visible.length
+                    ? visible.map(d => {
+                        const checked = state.monBriefingSelectedDates.has(d) ? 'checked' : '';
+                        return `<label class="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-yellow-50 cursor-pointer select-none">
+                            <input type="checkbox" value="${esc(d)}" ${checked} onchange="app.toggleSingleMonBriefingDate(this.value, this.checked)" class="rounded cursor-pointer shrink-0">
+                            <span class="truncate text-zinc-800 font-medium">${fmtDate(d)}</span>
+                        </label>`;
+                    }).join('')
+                    : `<p class="p-2 text-center text-zinc-400">Tiada padanan tarikh.</p>`;
+            }
+        }
+
+        function renderMonMorningBriefing(rows, isUserChange) {
+            const card = $('monBriefingCard');
+            const tbody = $('monBriefingTableBody');
+            const lineSel = $('monBriefingLineSelect');
+            if (!card || !tbody || !lineSel) return;
+
+            if (rows && rows.length && !isUserChange) {
+                const dataHash = rows.length + "_" + (rows[0] ? rows[0].date : "") + "_" + (rows[rows.length-1] ? rows[rows.length-1].date : "");
+                if (state._lastMonBriefingDataHash !== dataHash) {
+                    state._lastMonBriefingDataHash = dataHash;
+                    state._monBriefingBaseRows = rows;
+
+                    const dates = [...new Set(rows.map(r => r.date).filter(Boolean))].sort().reverse();
+                    state.monBriefingAllDates = dates;
+                    pruneSet(state.monBriefingSelectedDates, dates);
+                    if (state.monBriefingSelectedDates.size === 0 && dates.length) {
+                        state.monBriefingSelectedDates.add(dates[0]);
+                    }
+                    renderMonBriefingDateDropdown();
+
+                    const lines = [...new Set(rows.map(r => r.line).filter(Boolean))].sort((a, b) => (+a - +b) || a.localeCompare(b));
+                    const prevLine = lineSel.value;
+                    lineSel.innerHTML = '<option value="all">-- Semua Line --</option>' + lines.map(l => `<option value="${esc(l)}">Line ${esc(l)}</option>`).join('');
+                    if (prevLine && (prevLine === 'all' || lines.includes(prevLine))) lineSel.value = prevLine;
+                    else lineSel.value = 'all';
+                }
+            }
+
+            const baseRows = state._monBriefingBaseRows || rows;
+            if (!baseRows || !baseRows.length) {
+                card.classList.add('hidden');
+                return;
+            }
+
+            const targetLine = lineSel.value;
+            let filteredRows = baseRows.filter(r => state.monBriefingSelectedDates.has(r.date));
+            if (targetLine && targetLine !== 'all') {
+                filteredRows = filteredRows.filter(r => r.line === targetLine);
+            }
+
+            const groupedMap = {};
+            filteredRows.forEach(r => {
+                const key = `${r.date}|${r.line}|${r.proc}|${r.model || '-'}|${r.ng}`;
+                if (!groupedMap[key]) {
+                    groupedMap[key] = { date: r.date, line: r.line, proc: r.proc, model: r.model || '-', ng: r.ng, qty: 0 };
+                }
+                groupedMap[key].qty += 1;
+            });
+
+            const summaryRows = Object.values(groupedMap).sort((a, b) => {
+                if (a.date !== b.date) return b.date.localeCompare(a.date);
+                return b.qty - a.qty;
+            });
+
+            if (!summaryRows.length) {
+                tbody.innerHTML = `<tr><td colspan="6" class="p-3 text-center text-zinc-500">Tiada data YC untuk tarikh & line terpilih.</td></tr>`;
+            } else {
+                tbody.innerHTML = summaryRows.map(r => `
+                    <tr class="hover:bg-yellow-100/50 transition">
+                        <td class="p-2 font-semibold text-yellow-950">Line ${esc(r.line)}</td>
+                        <td class="p-2 text-zinc-700 font-semibold">${fmtDate(r.date)}</td>
+                        <td class="p-2 text-zinc-700">${esc(r.proc)}</td>
+                        <td class="p-2 text-zinc-700">${esc(r.model)}</td>
+                        <td class="p-2 font-medium text-zinc-900">${esc(r.ng)}</td>
+                        <td class="p-2 text-right font-bold text-red-600">${r.qty} NG</td>
+                    </tr>
+                `).join('');
+            }
+            card.classList.remove('hidden');
         }
 
         function renderMonitoringHeatmap(rows) {
@@ -2576,7 +2749,6 @@
                     state._lastBriefingDataHash = dataHash;
                     state._briefingBaseRows = rows;
 
-                    // 1. Populate unique dates descending (default: latest date selected)
                     const dates = [...new Set(rows.map(r => r.date).filter(Boolean))].sort().reverse();
                     state.dtBriefingAllDates = dates;
                     pruneSet(state.dtBriefingSelectedDates, dates);
@@ -2585,7 +2757,6 @@
                     }
                     renderDtBriefingDateDropdown();
 
-                    // 2. Populate Line choices
                     const lines = [...new Set(rows.map(r => r.line).filter(Boolean))].sort((a, b) => {
                         const na = parseInt(a.replace(/[^0-9]/g, ''), 10), nb = parseInt(b.replace(/[^0-9]/g, ''), 10);
                         return (!isNaN(na) && !isNaN(nb)) ? na - nb : a.localeCompare(b);
@@ -2604,14 +2775,11 @@
             }
 
             const targetLine = lineSel.value;
-
-            // Filter rows by multiple selected dates & line
             let filteredRows = baseRows.filter(r => state.dtBriefingSelectedDates.has(r.date));
             if (targetLine && targetLine !== 'all') {
                 filteredRows = filteredRows.filter(r => r.line === targetLine);
             }
 
-            // SORT BY DATE (TERBARU DI ATAS), THEN DURATION DESCENDING (TERTINGGI DI ATAS)
             filteredRows.sort((a, b) => {
                 if (a.date !== b.date) return b.date.localeCompare(a.date);
                 return b.duration - a.duration;
@@ -3450,13 +3618,18 @@
                 showAlert(`Theme "${name}" dipadam.`);
             },
             toggleSection(wrapId, hintId) {
-                const el = $(wrapId), hidden = el.classList.toggle('hidden');
+                const el = $(wrapId);
+                if (!el) return;
+                const hidden = el.classList.toggle('hidden');
                 if ($(hintId)) $(hintId).textContent = hidden ? 'Double-click untuk papar ▾' : 'Double-click untuk sembunyi ▴';
                 if (!hidden && state.curProj && (wrapId === 'logsBodyWrap' || wrapId === 'matrixBodyWrap')) {
                     renderTables(getParams(state.curProj), state.filtered, state.modeCounts);
                 }
                 if (!hidden && wrapId === 'dtTrendBody' && state.charts.monitoringDt) {
                     setTimeout(() => state.charts.monitoringDt.resize(), 50);
+                }
+                if (!hidden && wrapId === 'monTrendBody' && state.charts.monitoring) {
+                    setTimeout(() => state.charts.monitoring.resize(), 50);
                 }
             },
             toggleDtBriefingContent() {
@@ -3483,6 +3656,28 @@
                 getVisibleDtBriefingDates().forEach(d => selectAll ? state.dtBriefingSelectedDates.add(d) : state.dtBriefingSelectedDates.delete(d));
                 renderDtBriefingDateDropdown();
                 renderDtMorningBriefing(null, true);
+            },
+            renderMonMorningBriefing(rows, isUserChange) {
+                renderMonMorningBriefing(rows, isUserChange);
+            },
+            toggleMonBriefingDateDropdown() {
+                const menu = $('monBriefingDateMenu');
+                menu.classList.toggle('hidden');
+                if (!menu.classList.contains('hidden')) setTimeout(() => $('monBriefingDateSearch')?.focus(), 50);
+            },
+            filterMonBriefingDateList(q) {
+                state.monBriefingDateSearch = q;
+                renderMonBriefingDateDropdown();
+            },
+            toggleSingleMonBriefingDate(d, checked) {
+                checked ? state.monBriefingSelectedDates.add(d) : state.monBriefingSelectedDates.delete(d);
+                renderMonBriefingDateDropdown();
+                renderMonMorningBriefing(null, true);
+            },
+            setAllMonBriefingDates(selectAll) {
+                getVisibleMonBriefingDates().forEach(d => selectAll ? state.monBriefingSelectedDates.add(d) : state.monBriefingSelectedDates.delete(d));
+                renderMonBriefingDateDropdown();
+                renderMonMorningBriefing(null, true);
             },
             changeLogsPage(delta) {
                 state.logsPage += delta;
