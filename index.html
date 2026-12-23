@@ -1707,6 +1707,10 @@
 
         function getExcelTimeFromCell(cell) {
             if (!cell) return '08:00:00';
+            // If cell.v is a standard Date object, extract time directly
+            if (cell.v instanceof Date && !isNaN(cell.v)) {
+                return cell.v.toTimeString().slice(0, 8);
+            }
             const txt = cell.w || (cell.v ? String(cell.v) : '');
             const m = txt.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?/i);
             if (m) {
