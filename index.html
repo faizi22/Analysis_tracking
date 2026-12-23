@@ -599,16 +599,25 @@
                 </div>
             </div>
 
-            <!-- Morning Briefing Section: Auto-loads latest logged date downtime cases and hides on double click -->
-            <div id="dtBriefingCard" ondblclick="this.classList.add('hidden')" class="hidden card p-4 bg-orange-50/60 border border-orange-200 rounded-xl space-y-3 cursor-pointer select-none transition-all duration-200" title="Dwi-klik di sini untuk sembunyi bahagian taklimat ini">
-                <div class="flex items-center justify-between pb-2 border-b border-orange-200">
+                        <!-- Morning Briefing Section: With Toggle, Date Dropdown, dedicated Line Slicer, and Sorted by Duration Descending -->
+            <div id="dtBriefingCard" class="hidden card p-4 bg-orange-50/60 border border-orange-200 rounded-xl space-y-3 select-none transition-all duration-200">
+                <div ondblclick="app.toggleDtBriefingContent()" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-orange-200 cursor-pointer" title="Dwi-klik di sini untuk Sembunyi / Papar jadual taklimat">
                     <div class="flex items-center gap-2">
                         <span class="px-2 py-0.5 text-[10px] font-bold uppercase bg-orange-500 text-white rounded">Briefing Pagi</span>
-                        <h3 class="text-sm font-bold text-orange-950">📢 Laporan Downtime Terbaru (Dwi-klik untuk sembunyi)</h3>
+                        <h3 class="text-sm font-bold text-orange-950">📢 Laporan Downtime Semalam (Dwi-klik tajuk untuk Sembunyi/Papar ↕)</h3>
                     </div>
-                    <span id="dtBriefingDateBadge" class="px-2.5 py-1 text-xs font-bold bg-orange-200 text-orange-900 rounded-lg">Tarikh: -</span>
+                    <div class="flex flex-wrap items-center gap-2" onclick="event.stopPropagation();">
+                        <div class="flex items-center gap-1">
+                            <span class="text-[11px] font-bold text-orange-900">Tarikh:</span>
+                            <select id="dtBriefingDateSelect" onchange="app.renderDtMorningBriefing(null, true)" class="inp py-1 px-2 text-xs w-36 bg-white border-orange-300 font-semibold text-orange-950 outline-none"></select>
+                        </div>
+                        <div class="flex items-center gap-1">
+                            <span class="text-[11px] font-bold text-orange-900">Line:</span>
+                            <select id="dtBriefingLineSelect" onchange="app.renderDtMorningBriefing(null, true)" class="inp py-1 px-2 text-xs w-32 bg-white border-orange-300 font-semibold text-orange-950 outline-none"></select>
+                        </div>
+                    </div>
                 </div>
-                <div class="overflow-x-auto">
+                <div id="dtBriefingBody" class="overflow-x-auto">
                     <table class="w-full text-left border-collapse text-xs">
                         <thead>
                             <tr class="bg-orange-100 text-orange-950 border-b border-orange-200 font-bold">
@@ -2453,30 +2462,59 @@
             renderDtMorningBriefing(rows);
         }
 
-        function renderDtMorningBriefing(rows) {
+        function renderDtMorningBriefing(rows, isUserChange) {
             const card = $('dtBriefingCard');
             const tbody = $('dtBriefingTableBody');
-            const badge = $('dtBriefingDateBadge');
-            if (!card || !tbody) return;
-            if (!rows || !rows.length) {
+            const dateSel = $('dtBriefingDateSelect');
+            const lineSel = $('dtBriefingLineSelect');
+            if (!card || !tbody || !dateSel || !lineSel) return;
+
+            // If rows are passed (initial load or global filter change), we update the dropdown choices.
+            if (rows && rows.length && !isUserChange) {
+                // Save the data to window/state so we can access it on dropdown change
+                state._briefingBaseRows = rows;
+
+                // 1. Populate unique dates descending
+                const dates = [...new Set(rows.map(r => r.date).filter(Boolean))].sort().reverse();
+                const prevDate = dateSel.value;
+                dateSel.innerHTML = dates.map(d => `<option value="${d}">${fmtDate(d)}</option>`).join('');
+                if (prevDate && dates.includes(prevDate)) dateSel.value = prevDate;
+                else if (dates.length) dateSel.value = dates[0];
+
+                // 2. Populate Line choices
+                const lines = [...new Set(rows.map(r => r.line).filter(Boolean))].sort((a, b) => {
+                    const na = parseInt(a.replace(/[^0-9]/g, ''), 10), nb = parseInt(b.replace(/[^0-9]/g, ''), 10);
+                    return (!isNaN(na) && !isNaN(nb)) ? na - nb : a.localeCompare(b);
+                });
+                const prevLine = lineSel.value;
+                lineSel.innerHTML = '<option value="all">-- Semua Line --</option>' + lines.map(l => `<option value="${l}">Line ${l}</option>`).join('');
+                if (prevLine && (prevLine === 'all' || lines.includes(prevLine))) lineSel.value = prevLine;
+                else lineSel.value = 'all';
+            }
+
+            const baseRows = state._briefingBaseRows || rows;
+            if (!baseRows || !baseRows.length) {
                 card.classList.add('hidden');
                 return;
             }
-            // Find the latest date in the current rows
-            const dates = [...new Set(rows.map(r => r.date).filter(Boolean))].sort();
-            if (!dates.length) {
-                card.classList.add('hidden');
-                return;
+
+            // Get selected filters
+            const targetDate = dateSel.value;
+            const targetLine = lineSel.value;
+
+            // Filter rows for the selected briefing criteria
+            let filteredRows = baseRows.filter(r => r.date === targetDate);
+            if (targetLine && targetLine !== 'all') {
+                filteredRows = filteredRows.filter(r => r.line === targetLine);
             }
-            const latestDate = dates[dates.length - 1];
-            const yesterdayRows = rows.filter(r => r.date === latestDate);
-            
-            badge.textContent = `Tarikh: ${fmtDate(latestDate)}`;
-            
-            if (!yesterdayRows.length) {
-                tbody.innerHTML = `<tr><td colspan="6" class="p-3 text-center text-zinc-500">Tiada data untuk tarikh ${fmtDate(latestDate)}</td></tr>`;
+
+            // SORT BY DURATION DESCENDING (Duration downtime tertinggi di atas)
+            filteredRows.sort((a, b) => b.duration - a.duration);
+
+            if (!filteredRows.length) {
+                tbody.innerHTML = `<tr><td colspan="6" class="p-3 text-center text-zinc-500">Tiada data downtime untuk tarikh & line terpilih.</td></tr>`;
             } else {
-                tbody.innerHTML = yesterdayRows.map(r => `
+                tbody.innerHTML = filteredRows.map(r => `
                     <tr class="hover:bg-orange-100/40 transition">
                         <td class="p-2 font-semibold text-orange-950">Line ${esc(r.line)}</td>
                         <td class="p-2 text-zinc-700">${fmtDate(r.date)}</td>
@@ -2489,6 +2527,12 @@
             }
             card.classList.remove('hidden');
         }
+
+        // Add toggle helper to window/app
+        app.toggleDtBriefingContent = function() {
+            const body = $('dtBriefingBody');
+            if (body) body.classList.toggle('hidden');
+        };
 
         function renderDtHeatmap(rows, isDur) {
             const wrap = $('dtHeatmapWrap');
