@@ -599,6 +599,34 @@
                 </div>
             </div>
 
+            <!-- Morning Briefing Section: Auto-loads latest logged date downtime cases and hides on double click -->
+            <div id="dtBriefingCard" ondblclick="this.classList.add('hidden')" class="hidden card p-4 bg-orange-50/60 border border-orange-200 rounded-xl space-y-3 cursor-pointer select-none transition-all duration-200" title="Dwi-klik di sini untuk sembunyi bahagian taklimat ini">
+                <div class="flex items-center justify-between pb-2 border-b border-orange-200">
+                    <div class="flex items-center gap-2">
+                        <span class="px-2 py-0.5 text-[10px] font-bold uppercase bg-orange-500 text-white rounded">Briefing Pagi</span>
+                        <h3 class="text-sm font-bold text-orange-950">📢 Laporan Downtime Terbaru (Dwi-klik untuk sembunyi)</h3>
+                    </div>
+                    <span id="dtBriefingDateBadge" class="px-2.5 py-1 text-xs font-bold bg-orange-200 text-orange-900 rounded-lg">Tarikh: -</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr class="bg-orange-100 text-orange-950 border-b border-orange-200 font-bold">
+                                <th class="p-2">Line</th>
+                                <th class="p-2">Tarikh (Date)</th>
+                                <th class="p-2">Duration (Min)</th>
+                                <th class="p-2">Process</th>
+                                <th class="p-2">Content DT</th>
+                                <th class="p-2">Repair By</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dtBriefingTableBody" class="divide-y divide-orange-100">
+                            <tr><td colspan="6" class="p-3 text-center text-zinc-500">Tiada data downtime terbaru. Muat naik fail DT dahulu.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
             <!-- Main Monitoring DT Grid: Left Slicers + Right Process, Chart & Heatmap -->
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
                 <!-- Left Slicer Column -->
@@ -2422,6 +2450,44 @@
                 }
             });
             renderDtHeatmap(rows, isDur);
+            renderDtMorningBriefing(rows);
+        }
+
+        function renderDtMorningBriefing(rows) {
+            const card = $('dtBriefingCard');
+            const tbody = $('dtBriefingTableBody');
+            const badge = $('dtBriefingDateBadge');
+            if (!card || !tbody) return;
+            if (!rows || !rows.length) {
+                card.classList.add('hidden');
+                return;
+            }
+            // Find the latest date in the current rows
+            const dates = [...new Set(rows.map(r => r.date).filter(Boolean))].sort();
+            if (!dates.length) {
+                card.classList.add('hidden');
+                return;
+            }
+            const latestDate = dates[dates.length - 1];
+            const yesterdayRows = rows.filter(r => r.date === latestDate);
+            
+            badge.textContent = `Tarikh: ${fmtDate(latestDate)}`;
+            
+            if (!yesterdayRows.length) {
+                tbody.innerHTML = `<tr><td colspan="6" class="p-3 text-center text-zinc-500">Tiada data untuk tarikh ${fmtDate(latestDate)}</td></tr>`;
+            } else {
+                tbody.innerHTML = yesterdayRows.map(r => `
+                    <tr class="hover:bg-orange-100/40 transition">
+                        <td class="p-2 font-semibold text-orange-950">Line ${esc(r.line)}</td>
+                        <td class="p-2 text-zinc-700">${fmtDate(r.date)}</td>
+                        <td class="p-2 font-bold text-orange-600">${r.duration} min</td>
+                        <td class="p-2 text-zinc-700">${esc(r.proc)}</td>
+                        <td class="p-2 font-medium text-zinc-900">${esc(r.content)}</td>
+                        <td class="p-2 text-zinc-600">${esc(r.repair || '-')}</td>
+                    </tr>
+                `).join('');
+            }
+            card.classList.remove('hidden');
         }
 
         function renderDtHeatmap(rows, isDur) {
