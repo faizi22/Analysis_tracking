@@ -2183,7 +2183,21 @@
             headers.forEach((h, idx) => { if (h) lookup[normKey(h)] = range.s.c + idx; });
             const findColIdx = aliases => { for (const a of aliases) { const idx = lookup[normKey(a)]; if (idx !== undefined) return idx; } return null; };
 
-            const colDate = findColIdx(['DATE', 'Shift Date', 'Date', 'Stopped Time', 'Tarikh']);
+            // Smart Column Detector: Prioritizes columns containing both date and time (colons)
+            let colDate = findColIdx(['Stopped Time', 'Stopped_Time', 'Stop Time', 'Stop_Time', 'DATE', 'Shift Date', 'Date', 'Tarikh']);
+            for (let c = range.s.c; c <= range.e.c; c++) {
+                let colName = headers[c] ? String(headers[c]).toUpperCase() : '';
+                if (colName.includes('DATE') || colName.includes('TIME') || colName.includes('STOPPED') || colName.includes('TARIKH')) {
+                    for (let r = startRow + 1; r <= Math.min(range.e.r, startRow + 15); r++) {
+                        let cell = ws[XLSX.utils.encode_cell({ r: r, c: c })];
+                        let valStr = cell ? (cell.w || String(cell.v || '')) : '';
+                        if (valStr.includes(':')) {
+                            colDate = c;
+                            break;
+                        }
+                    }
+                }
+            }
             const colTime = findColIdx(['TIME', 'Time', 'Masa', 'Downtime Time', 'Stop Time', 'Stopped Time']);
             const colLine = findColIdx(['Line', 'LINE']);
             const colProc = findColIdx(['Process', 'PROCESS']);
@@ -2205,6 +2219,7 @@
                 if (!contentVal && !durVal) continue;
 
                 const dateCell = colDate !== null ? ws[XLSX.utils.encode_cell({ r, c: colDate })] : null;
+                const timeCell = colTime !== null ? ws[XLSX.utils.encode_cell({ r, c: colTime })] : null;
                 const lineCell = colLine !== null ? ws[XLSX.utils.encode_cell({ r, c: colLine })] : null;
                 const procCell = colProc !== null ? ws[XLSX.utils.encode_cell({ r, c: colProc })] : null;
                 const cwCell = colCw !== null ? ws[XLSX.utils.encode_cell({ r, c: colCw })] : null;
