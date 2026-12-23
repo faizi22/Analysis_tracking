@@ -599,12 +599,13 @@
                 </div>
             </div>
 
-                        <!-- Morning Briefing Section: With Toggle, Date Dropdown, dedicated Line Slicer, and Sorted by Duration Descending -->
-            <div id="dtBriefingCard" ondblclick="app.toggleDtBriefingContent()" class="hidden card p-4 bg-orange-50/60 border border-orange-200 rounded-xl space-y-3 select-none transition-all duration-200 cursor-pointer" title="Dwi-klik di mana-mana pada kad ini untuk Sembunyi / Papar jadual taklimat">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-orange-200" onclick="event.stopPropagation();">
+                        <!-- Morning Briefing Section: With Double-Click Title Toggle, Date Dropdown, dedicated Line Slicer, and Sorted by Duration Descending -->
+            <div id="dtBriefingCard" class="hidden card p-4 bg-orange-50/60 border border-orange-200 rounded-xl space-y-3 transition-all duration-200">
+                <div ondblclick="if(!['SELECT','OPTION','BUTTON','INPUT'].includes(event.target.tagName))app.toggleSection('dtBriefingBody','dtBriefingToggleHint')" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-orange-200 cursor-pointer select-none" title="Double-click pada tajuk untuk sembunyi / papar">
                     <div class="flex items-center gap-2">
                         <span class="px-2 py-0.5 text-[10px] font-bold uppercase bg-orange-500 text-white rounded">Briefing Pagi</span>
-                        <h3 class="text-sm font-bold text-orange-950">📢 Laporan Downtime Semalam (Dwi-klik kad untuk Sembunyi/Papar ↕)</h3>
+                        <h3 class="text-sm font-bold text-orange-950">📢 Briefing Pagi — Laporan Downtime</h3>
+                        <span id="dtBriefingToggleHint" class="text-[11px] font-semibold text-orange-800 bg-white px-2 py-0.5 rounded border border-orange-200">Double-click untuk sembunyi ▴</span>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
                         <div class="flex items-center gap-1">
@@ -637,8 +638,18 @@
                 </div>
             </div>
 
-            <!-- Main Monitoring DT Grid: Left Slicers + Right Process, Chart & Heatmap -->
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <!-- Trend Section: Collapsed by Default, Double-Click Title to Auto Hide / Auto Show -->
+            <div id="dtTrendCard" class="card overflow-hidden">
+                <div ondblclick="app.toggleSection('dtTrendBody','dtTrendToggleHint')" class="p-3.5 border-b border-zinc-200 bg-zinc-50 flex items-center justify-between gap-2 cursor-pointer select-none" title="Double-click pada tajuk untuk sembunyi / papar">
+                    <div class="flex items-center gap-2">
+                        <span class="px-2 py-0.5 text-[10px] font-bold uppercase bg-zinc-800 text-orange-400 rounded">Trend</span>
+                        <h2 class="text-sm sm:text-base font-bold">📈 Trend</h2>
+                    </div>
+                    <span id="dtTrendToggleHint" class="text-[11px] font-semibold text-zinc-500 bg-white px-2 py-0.5 rounded border border-zinc-200">Double-click untuk papar ▾</span>
+                </div>
+                <div id="dtTrendBody" class="hidden p-4">
+                    <!-- Main Monitoring DT Grid: Left Slicers + Right Process, Chart & Heatmap -->
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
                 <!-- Left Slicer Column -->
                 <div class="lg:col-span-3 space-y-3">
                     <!-- Line Slicer -->
@@ -754,6 +765,8 @@
                             <div class="p-6 text-center text-xs text-zinc-400">Muat naik fail DT untuk melihat Heatmap Matrix Process × CW.</div>
                         </div>
                     </div>
+                </div>
+            </div>
                 </div>
             </div>
         </section>
@@ -3390,6 +3403,12 @@
                 if (!hidden && state.curProj && (wrapId === 'logsBodyWrap' || wrapId === 'matrixBodyWrap')) {
                     renderTables(getParams(state.curProj), state.filtered, state.modeCounts);
                 }
+                if (!hidden && wrapId === 'dtTrendBody' && state.charts.monitoringDt) {
+                    setTimeout(() => state.charts.monitoringDt.resize(), 50);
+                }
+            },
+            toggleDtBriefingContent() {
+                this.toggleSection('dtBriefingBody', 'dtBriefingToggleHint');
             },
             changeLogsPage(delta) {
                 state.logsPage += delta;
