@@ -2385,15 +2385,23 @@
 
                     const modePills = Object.entries(r.modes)
                         .sort((a, b) => b[1] - a[1])
-                        .map(([m, c]) => `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-zinc-100 border border-zinc-200 text-zinc-800 text-[11px] font-medium mr-1 mb-1">${esc(m)} <b class="text-zinc-950">(${c})</b></span>`)
+                        .map(([m, c]) => {
+                            const pillCls = c >= 5
+                                ? 'bg-red-50 border-red-300 text-red-950 shadow-sm'
+                                : (c >= 2 ? 'bg-orange-50 border-orange-300 text-orange-950 shadow-sm' : 'bg-zinc-50 border-zinc-300 text-zinc-700');
+                            const cntCls = c >= 5
+                                ? 'bg-red-600 text-white text-xs sm:text-sm font-black px-2 py-0.5 rounded-full shadow-sm min-w-[1.75rem] text-center'
+                                : (c >= 2 ? 'bg-orange-500 text-white text-xs font-extrabold px-2 py-0.5 rounded-full shadow-sm min-w-[1.6rem] text-center' : 'bg-zinc-600 text-white text-[11px] font-bold px-1.5 py-0.5 rounded-full min-w-[1.4rem] text-center');
+                            return `<span class="inline-flex items-center gap-1.5 pl-2.5 pr-1 py-1 rounded-lg border text-xs font-semibold mr-1.5 mb-1.5 ${pillCls}"><span>${esc(m)}</span><span class="${cntCls}">${c}</span></span>`;
+                        })
                         .join('');
 
                     const sevBadge = r.qty >= 5
-                        ? 'bg-red-100 text-red-700 border-red-300'
-                        : (r.qty >= 2 ? 'bg-orange-100 text-orange-800 border-orange-300' : 'bg-zinc-100 text-zinc-600 border-zinc-300');
+                        ? 'bg-red-600 text-white border-red-700 shadow-sm'
+                        : (r.qty >= 2 ? 'bg-orange-500 text-white border-orange-600 shadow-sm' : 'bg-zinc-200 text-zinc-800 border-zinc-300');
                     const sevBar = r.qty >= 5
-                        ? 'bg-red-500'
-                        : (r.qty >= 2 ? 'bg-orange-400' : 'bg-zinc-400');
+                        ? 'bg-red-600'
+                        : (r.qty >= 2 ? 'bg-orange-500' : 'bg-zinc-400');
                     const barPct = Math.max(8, Math.round((r.qty / maxQty) * 100));
 
                     htmlRows.push(`<tr class="hover:bg-yellow-50/70 transition align-top">
@@ -2402,11 +2410,11 @@
                         <td class="p-2.5 text-zinc-600 whitespace-nowrap">${esc(r.model)}</td>
                         <td class="p-2.5">${modePills}</td>
                         <td class="p-2.5 text-right whitespace-nowrap">
-                            <div class="inline-flex items-center justify-end gap-2 w-full">
-                                <div class="w-16 h-2 bg-zinc-100 rounded-full overflow-hidden border border-zinc-200">
+                            <div class="inline-flex items-center justify-end gap-2.5 w-full">
+                                <div class="w-20 h-2.5 bg-zinc-100 rounded-full overflow-hidden border border-zinc-200">
                                     <div class="h-full ${sevBar} rounded-full" style="width:${barPct}%"></div>
                                 </div>
-                                <span class="px-2 py-0.5 rounded-md border font-extrabold text-xs ${sevBadge}">${r.qty} NG</span>
+                                <span class="px-2.5 py-1 rounded-lg border font-black text-sm tracking-tight ${sevBadge}">${r.qty} NG</span>
                             </div>
                         </td>
                     </tr>`);
