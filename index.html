@@ -2469,27 +2469,30 @@
             const lineSel = $('dtBriefingLineSelect');
             if (!card || !tbody || !dateSel || !lineSel) return;
 
-            // If rows are passed (initial load or global filter change), we update the dropdown choices.
+            // Optimize: Only populate dropdown choices if the data has actually changed or hasn't been populated yet
             if (rows && rows.length && !isUserChange) {
-                // Save the data to window/state so we can access it on dropdown change
-                state._briefingBaseRows = rows;
+                const dataHash = rows.length + "_" + (rows[0] ? rows[0].date : "") + "_" + (rows[rows.length-1] ? rows[rows.length-1].date : "");
+                if (state._lastBriefingDataHash !== dataHash) {
+                    state._lastBriefingDataHash = dataHash;
+                    state._briefingBaseRows = rows;
 
-                // 1. Populate unique dates descending
-                const dates = [...new Set(rows.map(r => r.date).filter(Boolean))].sort().reverse();
-                const prevDate = dateSel.value;
-                dateSel.innerHTML = dates.map(d => `<option value="${d}">${fmtDate(d)}</option>`).join('');
-                if (prevDate && dates.includes(prevDate)) dateSel.value = prevDate;
-                else if (dates.length) dateSel.value = dates[0];
+                    // 1. Populate unique dates descending
+                    const dates = [...new Set(rows.map(r => r.date).filter(Boolean))].sort().reverse();
+                    const prevDate = dateSel.value;
+                    dateSel.innerHTML = dates.map(d => `<option value="${d}">${fmtDate(d)}</option>`).join('');
+                    if (prevDate && dates.includes(prevDate)) dateSel.value = prevDate;
+                    else if (dates.length) dateSel.value = dates[0];
 
-                // 2. Populate Line choices
-                const lines = [...new Set(rows.map(r => r.line).filter(Boolean))].sort((a, b) => {
-                    const na = parseInt(a.replace(/[^0-9]/g, ''), 10), nb = parseInt(b.replace(/[^0-9]/g, ''), 10);
-                    return (!isNaN(na) && !isNaN(nb)) ? na - nb : a.localeCompare(b);
-                });
-                const prevLine = lineSel.value;
-                lineSel.innerHTML = '<option value="all">-- Semua Line --</option>' + lines.map(l => `<option value="${l}">Line ${l}</option>`).join('');
-                if (prevLine && (prevLine === 'all' || lines.includes(prevLine))) lineSel.value = prevLine;
-                else lineSel.value = 'all';
+                    // 2. Populate Line choices
+                    const lines = [...new Set(rows.map(r => r.line).filter(Boolean))].sort((a, b) => {
+                        const na = parseInt(a.replace(/[^0-9]/g, ''), 10), nb = parseInt(b.replace(/[^0-9]/g, ''), 10);
+                        return (!isNaN(na) && !isNaN(nb)) ? na - nb : a.localeCompare(b);
+                    });
+                    const prevLine = lineSel.value;
+                    lineSel.innerHTML = '<option value="all">-- Semua Line --</option>' + lines.map(l => `<option value="${l}">Line ${l}</option>`).join('');
+                    if (prevLine && (prevLine === 'all' || lines.includes(prevLine))) lineSel.value = prevLine;
+                    else lineSel.value = 'all';
+                }
             }
 
             const baseRows = state._briefingBaseRows || rows;
@@ -2527,12 +2530,6 @@
             }
             card.classList.remove('hidden');
         }
-
-        // Add toggle helper to window/app
-        app.toggleDtBriefingContent = function() {
-            const body = $('dtBriefingBody');
-            if (body) body.classList.toggle('hidden');
-        };
 
         function renderDtHeatmap(rows, isDur) {
             const wrap = $('dtHeatmapWrap');
