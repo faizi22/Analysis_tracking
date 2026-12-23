@@ -599,9 +599,9 @@
                 </div>
             </div>
 
-                        <!-- Morning Briefing Section: With Double-Click Title Toggle, Date Dropdown, dedicated Line Slicer, and Sorted by Duration Descending -->
+                        <!-- Morning Briefing Section: With Double-Click Title Toggle, Multi-Select Date Dropdown, dedicated Line Slicer, Sorted by Date then Duration Descending -->
             <div id="dtBriefingCard" class="hidden card p-4 bg-orange-50/60 border border-orange-200 rounded-xl space-y-3 transition-all duration-200">
-                <div ondblclick="if(!['SELECT','OPTION','BUTTON','INPUT'].includes(event.target.tagName))app.toggleSection('dtBriefingBody','dtBriefingToggleHint')" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-orange-200 cursor-pointer select-none" title="Double-click pada tajuk untuk sembunyi / papar">
+                <div ondblclick="if(!['SELECT','OPTION','BUTTON','INPUT','LABEL'].includes(event.target.tagName) && !event.target.closest('#dtBriefingDateWrap'))app.toggleSection('dtBriefingBody','dtBriefingToggleHint')" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-orange-200 cursor-pointer select-none" title="Double-click pada tajuk untuk sembunyi / papar">
                     <div class="flex items-center gap-2">
                         <span class="px-2 py-0.5 text-[10px] font-bold uppercase bg-orange-500 text-white rounded">Briefing Pagi</span>
                         <h3 class="text-sm font-bold text-orange-950">📢 Briefing Pagi — Laporan Downtime</h3>
@@ -610,7 +610,26 @@
                     <div class="flex flex-wrap items-center gap-2">
                         <div class="flex items-center gap-1">
                             <span class="text-[11px] font-bold text-orange-900">Tarikh:</span>
-                            <select id="dtBriefingDateSelect" onchange="app.renderDtMorningBriefing(null, true)" class="inp py-1 px-2 text-xs w-36 bg-white border-orange-300 font-semibold text-orange-950 outline-none"></select>
+                            <div id="dtBriefingDateWrap" class="relative">
+                                <button type="button" id="dtBriefingDateBtn" onclick="app.toggleDtBriefingDateDropdown()" class="inp py-1 px-2 text-xs min-w-[155px] bg-white border-orange-300 font-semibold text-orange-950 flex items-center justify-between gap-2 cursor-pointer">
+                                    <span id="dtBriefingDateLabel" class="truncate max-w-[150px]">Pilih Tarikh</span>
+                                    <span class="text-[10px] text-orange-700">▼</span>
+                                </button>
+                                <div id="dtBriefingDateMenu" class="hidden absolute right-0 mt-1.5 w-60 bg-white text-zinc-800 border border-orange-200 rounded-xl shadow-xl z-40 overflow-hidden">
+                                    <div class="px-3 py-2 bg-orange-50 border-b border-orange-200 flex items-center justify-between text-[11px]">
+                                        <span class="font-bold text-orange-950">Pilih Tarikh (Multiple)</span>
+                                        <div class="flex gap-2">
+                                            <button type="button" onclick="app.setAllDtBriefingDates(true)" class="text-blue-600 font-semibold hover:underline">All</button>
+                                            <span class="text-orange-300">|</span>
+                                            <button type="button" onclick="app.setAllDtBriefingDates(false)" class="text-red-600 font-semibold hover:underline">Clear</button>
+                                        </div>
+                                    </div>
+                                    <div class="p-2 border-b border-zinc-100 bg-white">
+                                        <input type="text" id="dtBriefingDateSearch" placeholder="🔍 Cari tarikh..." oninput="app.filterDtBriefingDateList(this.value)" class="inp py-1 px-2 text-xs text-zinc-800">
+                                    </div>
+                                    <div id="dtBriefingDateList" class="max-h-56 overflow-y-auto p-1.5 space-y-0.5 text-xs"></div>
+                                </div>
+                            </div>
                         </div>
                         <div class="flex items-center gap-1">
                             <span class="text-[11px] font-bold text-orange-900">Line:</span>
@@ -1044,6 +1063,7 @@
             dtData: [], dtSel: { lines: new Set(), cats: new Set(), repairs: new Set(), cws: new Set(), procs: new Set() },
             dtAllModes: [], dtModeTotals: {}, dtSelectedModes: new Set(), dtModeSearch: '', dtModeFilterActive: false,
             dtExpandedCws: new Set(), dtChartMeta: [],
+            dtBriefingAllDates: [], dtBriefingSelectedDates: new Set(), dtBriefingDateSearch: '', 
             charts: {}, scripts: {}, pluginReady: false
         };
 
@@ -1465,6 +1485,8 @@
             if (mWrap && !mWrap.contains(e.target)) $('monModeDropdownMenu')?.classList.add('hidden');
             const dtWrap = $('dtModeDropdownWrap');
             if (dtWrap && !dtWrap.contains(e.target)) $('dtModeDropdownMenu')?.classList.add('hidden');
+            const dtBWrap = $('dtBriefingDateWrap');
+            if (dtBWrap && !dtBWrap.contains(e.target)) $('dtBriefingDateMenu')?.classList.add('hidden');
         });
 
         // ================= CLOUDFLARE R2 UPLOADER =================
@@ -2513,26 +2535,55 @@
             renderDtMorningBriefing(rows);
         }
 
-                function renderDtMorningBriefing(rows, isUserChange) {
+        function getVisibleDtBriefingDates() {
+            const q = state.dtBriefingDateSearch.trim().toLowerCase();
+            return q ? state.dtBriefingAllDates.filter(d => d.toLowerCase().includes(q) || fmtDate(d).toLowerCase().includes(q)) : state.dtBriefingAllDates;
+        }
+
+        function renderDtBriefingDateDropdown() {
+            const total = state.dtBriefingAllDates.length, selCount = state.dtBriefingSelectedDates.size;
+            let lbl = 'Pilih Tarikh';
+            if (total === 0) lbl = 'Tiada Tarikh';
+            else if (selCount === 0) lbl = '0 Tarikh Dipilih';
+            else if (selCount === total) lbl = `Semua Tarikh (${total})`;
+            else if (selCount === 1) lbl = fmtDate([...state.dtBriefingSelectedDates][0]);
+            else lbl = `${selCount} Tarikh Dipilih`;
+            if ($('dtBriefingDateLabel')) $('dtBriefingDateLabel').textContent = lbl;
+
+            const visible = getVisibleDtBriefingDates();
+            if ($('dtBriefingDateList')) {
+                $('dtBriefingDateList').innerHTML = visible.length
+                    ? visible.map(d => {
+                        const checked = state.dtBriefingSelectedDates.has(d) ? 'checked' : '';
+                        return `<label class="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-orange-50 cursor-pointer select-none">
+                            <input type="checkbox" value="${esc(d)}" ${checked} onchange="app.toggleSingleDtBriefingDate(this.value, this.checked)" class="rounded cursor-pointer shrink-0">
+                            <span class="truncate text-zinc-800 font-medium">${fmtDate(d)}</span>
+                        </label>`;
+                    }).join('')
+                    : `<p class="p-2 text-center text-zinc-400">Tiada padanan tarikh.</p>`;
+            }
+        }
+
+        function renderDtMorningBriefing(rows, isUserChange) {
             const card = $('dtBriefingCard');
             const tbody = $('dtBriefingTableBody');
-            const dateSel = $('dtBriefingDateSelect');
             const lineSel = $('dtBriefingLineSelect');
-            if (!card || !tbody || !dateSel || !lineSel) return;
+            if (!card || !tbody || !lineSel) return;
 
-            // Optimize: Only populate dropdown choices if the data has actually changed or hasn't been populated yet
             if (rows && rows.length && !isUserChange) {
                 const dataHash = rows.length + "_" + (rows[0] ? rows[0].date : "") + "_" + (rows[rows.length-1] ? rows[rows.length-1].date : "");
                 if (state._lastBriefingDataHash !== dataHash) {
                     state._lastBriefingDataHash = dataHash;
                     state._briefingBaseRows = rows;
 
-                    // 1. Populate unique dates descending
+                    // 1. Populate unique dates descending (default: latest date selected)
                     const dates = [...new Set(rows.map(r => r.date).filter(Boolean))].sort().reverse();
-                    const prevDate = dateSel.value;
-                    dateSel.innerHTML = dates.map(d => `<option value="${d}">${fmtDate(d)}</option>`).join('');
-                    if (prevDate && dates.includes(prevDate)) dateSel.value = prevDate;
-                    else if (dates.length) dateSel.value = dates[0];
+                    state.dtBriefingAllDates = dates;
+                    pruneSet(state.dtBriefingSelectedDates, dates);
+                    if (state.dtBriefingSelectedDates.size === 0 && dates.length) {
+                        state.dtBriefingSelectedDates.add(dates[0]);
+                    }
+                    renderDtBriefingDateDropdown();
 
                     // 2. Populate Line choices
                     const lines = [...new Set(rows.map(r => r.line).filter(Boolean))].sort((a, b) => {
@@ -2552,18 +2603,19 @@
                 return;
             }
 
-            // Get selected filters
-            const targetDate = dateSel.value;
             const targetLine = lineSel.value;
 
-            // Filter rows for the selected briefing criteria
-            let filteredRows = baseRows.filter(r => r.date === targetDate);
+            // Filter rows by multiple selected dates & line
+            let filteredRows = baseRows.filter(r => state.dtBriefingSelectedDates.has(r.date));
             if (targetLine && targetLine !== 'all') {
                 filteredRows = filteredRows.filter(r => r.line === targetLine);
             }
 
-            // SORT BY DURATION DESCENDING (Duration downtime tertinggi di atas)
-            filteredRows.sort((a, b) => b.duration - a.duration);
+            // SORT BY DATE (TERBARU DI ATAS), THEN DURATION DESCENDING (TERTINGGI DI ATAS)
+            filteredRows.sort((a, b) => {
+                if (a.date !== b.date) return b.date.localeCompare(a.date);
+                return b.duration - a.duration;
+            });
 
             if (!filteredRows.length) {
                 tbody.innerHTML = `<tr><td colspan="7" class="p-3 text-center text-zinc-500">Tiada data downtime untuk tarikh & line terpilih.</td></tr>`;
@@ -2571,7 +2623,7 @@
                 tbody.innerHTML = filteredRows.map(r => `
                     <tr class="hover:bg-orange-100/40 transition">
                         <td class="p-2 font-semibold text-orange-950">Line ${esc(r.line)}</td>
-                        <td class="p-2 text-zinc-700">${fmtDate(r.date)}</td>
+                        <td class="p-2 text-zinc-700 font-semibold">${fmtDate(r.date)}</td>
                         <td class="p-2 text-zinc-700 font-semibold">${fmtTime(r.time || '08:00:00')}</td>
                         <td class="p-2 font-bold text-orange-600">${r.duration} min</td>
                         <td class="p-2 text-zinc-700">${esc(r.proc)}</td>
@@ -3409,6 +3461,28 @@
             },
             toggleDtBriefingContent() {
                 this.toggleSection('dtBriefingBody', 'dtBriefingToggleHint');
+            },
+            renderDtMorningBriefing(rows, isUserChange) {
+                renderDtMorningBriefing(rows, isUserChange);
+            },
+            toggleDtBriefingDateDropdown() {
+                const menu = $('dtBriefingDateMenu');
+                menu.classList.toggle('hidden');
+                if (!menu.classList.contains('hidden')) setTimeout(() => $('dtBriefingDateSearch')?.focus(), 50);
+            },
+            filterDtBriefingDateList(q) {
+                state.dtBriefingDateSearch = q;
+                renderDtBriefingDateDropdown();
+            },
+            toggleSingleDtBriefingDate(d, checked) {
+                checked ? state.dtBriefingSelectedDates.add(d) : state.dtBriefingSelectedDates.delete(d);
+                renderDtBriefingDateDropdown();
+                renderDtMorningBriefing(null, true);
+            },
+            setAllDtBriefingDates(selectAll) {
+                getVisibleDtBriefingDates().forEach(d => selectAll ? state.dtBriefingSelectedDates.add(d) : state.dtBriefingSelectedDates.delete(d));
+                renderDtBriefingDateDropdown();
+                renderDtMorningBriefing(null, true);
             },
             changeLogsPage(delta) {
                 state.logsPage += delta;
