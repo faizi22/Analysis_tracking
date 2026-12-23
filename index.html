@@ -456,7 +456,7 @@
                 </div>
             </div>
 
-            <!-- Morning Briefing YC Section: Double-Click Title Toggle, Multi-Select Date Dropdown, Line Filter, Sorted by Date then NG Qty Descending -->
+            <!-- Morning Briefing YC Section: Presentation Mode (KPI Cards + Group by Process + Quick Filter + Severity Bars + Sub-Header Date/Line) -->
             <div id="monBriefingCard" class="hidden card p-4 bg-yellow-50/70 border border-yellow-300 rounded-xl space-y-3 transition-all duration-200">
                 <div ondblclick="if(!['SELECT','OPTION','BUTTON','INPUT','LABEL'].includes(event.target.tagName) && !event.target.closest('#monBriefingDateWrap'))app.toggleSection('monBriefingBody','monBriefingToggleHint')" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-yellow-300 cursor-pointer select-none" title="Double-click pada tajuk untuk sembunyi / papar">
                     <div class="flex items-center gap-2">
@@ -494,22 +494,58 @@
                         </div>
                     </div>
                 </div>
-                <div id="monBriefingBody" class="overflow-x-auto" onclick="event.stopPropagation();">
-                    <table class="w-full text-left border-collapse text-xs">
-                        <thead>
-                            <tr class="bg-yellow-100 text-yellow-950 border-b border-yellow-300 font-bold">
-                                <th class="p-2">Line</th>
-                                <th class="p-2">Tarikh (Date)</th>
-                                <th class="p-2">Process</th>
-                                <th class="p-2">Model</th>
-                                <th class="p-2">NG Content</th>
-                                <th class="p-2 text-right">Qty (NG)</th>
-                            </tr>
-                        </thead>
-                        <tbody id="monBriefingTableBody" class="divide-y divide-yellow-100">
-                            <tr><td colspan="6" class="p-3 text-center text-zinc-500">Tiada data YC terbaru. Muat naik fail YC dahulu.</td></tr>
-                        </tbody>
-                    </table>
+                <div id="monBriefingBody" class="space-y-3" onclick="event.stopPropagation();">
+                    <!-- 3 KPI Summary Cards -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div class="bg-white border border-yellow-200 rounded-lg p-3 shadow-sm">
+                            <p class="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Total NG</p>
+                            <p id="monBStatTotal" class="text-xl font-extrabold text-zinc-900 mt-0.5">0 NG</p>
+                            <p id="monBStatSub" class="text-[11px] text-zinc-500 truncate">-</p>
+                        </div>
+                        <div class="bg-white border border-yellow-200 rounded-lg p-3 shadow-sm">
+                            <p class="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Top Process</p>
+                            <p id="monBStatTopProc" class="text-sm font-extrabold text-red-600 mt-1 truncate">-</p>
+                            <p id="monBStatTopProcSub" class="text-[11px] text-zinc-500 truncate">-</p>
+                        </div>
+                        <div class="bg-white border border-yellow-200 rounded-lg p-3 shadow-sm">
+                            <p class="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Top NG Mode</p>
+                            <p id="monBStatTopMode" class="text-sm font-extrabold text-orange-600 mt-1 truncate">-</p>
+                            <p id="monBStatTopModeSub" class="text-[11px] text-zinc-500 truncate">-</p>
+                        </div>
+                    </div>
+
+                    <!-- Quick Filter Bar + Legend -->
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-[11px] font-bold text-yellow-950 mr-0.5">Paparan:</span>
+                            <button type="button" id="btnMonBFiltTop5" onclick="app.setMonBriefingFilter('top5')" class="btn py-1 px-2.5 text-[11px] btn-dark">Top 5</button>
+                            <button type="button" id="btnMonBFiltGte2" onclick="app.setMonBriefingFilter('gte2')" class="btn py-1 px-2.5 text-[11px] btn-soft">Qty ≥ 2</button>
+                            <button type="button" id="btnMonBFiltAll" onclick="app.setMonBriefingFilter('all')" class="btn py-1 px-2.5 text-[11px] btn-soft">Semua</button>
+                            <span id="monBriefingCountInfo" class="text-[11px] text-zinc-600 font-medium ml-1"></span>
+                        </div>
+                        <div class="flex items-center gap-1.5 text-[10px] font-bold">
+                            <span class="px-2 py-0.5 rounded bg-red-100 text-red-700 border border-red-300">≥ 5 Kritikal</span>
+                            <span class="px-2 py-0.5 rounded bg-orange-100 text-orange-800 border border-orange-300">2–4 Sederhana</span>
+                            <span class="px-2 py-0.5 rounded bg-zinc-100 text-zinc-600 border border-zinc-300">1 Rendah</span>
+                        </div>
+                    </div>
+
+                    <!-- Grouped by Process Table with Dynamic Columns & Date/Line Sub-Headers -->
+                    <div class="overflow-x-auto bg-white rounded-lg border border-yellow-200">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead>
+                                <tr id="monBriefingTableHead" class="bg-yellow-100 text-yellow-950 border-b border-yellow-300 font-bold">
+                                    <th class="p-2.5">Process (Stesen)</th>
+                                    <th class="p-2.5">Model</th>
+                                    <th class="p-2.5">Pecahan NG Content</th>
+                                    <th class="p-2.5 text-right min-w-[140px]">Jumlah NG</th>
+                                </tr>
+                            </thead>
+                            <tbody id="monBriefingTableBody" class="divide-y divide-yellow-100">
+                                <tr><td colspan="4" class="p-3 text-center text-zinc-500">Tiada data YC terbaru. Muat naik fail YC dahulu.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
 
@@ -668,7 +704,7 @@
                 </div>
             </div>
 
-                        <!-- Morning Briefing Section: With Double-Click Title Toggle, Multi-Select Date Dropdown, dedicated Line Slicer, Sorted by Date then Duration Descending -->
+                        <!-- Morning Briefing DT Section: Presentation Mode (KPI Cards + Quick Filter + Severity Bars + Sub-Header Date/Line) -->
             <div id="dtBriefingCard" class="hidden card p-4 bg-orange-50/60 border border-orange-200 rounded-xl space-y-3 transition-all duration-200">
                 <div ondblclick="if(!['SELECT','OPTION','BUTTON','INPUT','LABEL'].includes(event.target.tagName) && !event.target.closest('#dtBriefingDateWrap'))app.toggleSection('dtBriefingBody','dtBriefingToggleHint')" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-orange-200 cursor-pointer select-none" title="Double-click pada tajuk untuk sembunyi / papar">
                     <div class="flex items-center gap-2">
@@ -706,23 +742,59 @@
                         </div>
                     </div>
                 </div>
-                <div id="dtBriefingBody" class="overflow-x-auto" onclick="event.stopPropagation();">
-                    <table class="w-full text-left border-collapse text-xs">
-                        <thead>
-                            <tr class="bg-orange-100 text-orange-950 border-b border-orange-200 font-bold">
-                                <th class="p-2">Line</th>
-                                <th class="p-2">Tarikh (Date)</th>
-                                <th class="p-2">Masa (Time)</th>
-                                <th class="p-2">Duration (Min)</th>
-                                <th class="p-2">Process</th>
-                                <th class="p-2">Content DT</th>
-                                <th class="p-2">Repair By</th>
-                            </tr>
-                        </thead>
-                        <tbody id="dtBriefingTableBody" class="divide-y divide-orange-100">
-                            <tr><td colspan="7" class="p-3 text-center text-zinc-500">Tiada data downtime terbaru. Muat naik fail DT dahulu.</td></tr>
-                        </tbody>
-                    </table>
+                <div id="dtBriefingBody" class="space-y-3" onclick="event.stopPropagation();">
+                    <!-- 3 KPI Summary Cards -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div class="bg-white border border-orange-200 rounded-lg p-3 shadow-sm">
+                            <p class="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Total Downtime</p>
+                            <p id="dtBStatTotal" class="text-xl font-extrabold text-zinc-900 mt-0.5">0 min</p>
+                            <p id="dtBStatSub" class="text-[11px] text-zinc-500 truncate">-</p>
+                        </div>
+                        <div class="bg-white border border-orange-200 rounded-lg p-3 shadow-sm">
+                            <p class="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Top Process</p>
+                            <p id="dtBStatTopProc" class="text-sm font-extrabold text-red-600 mt-1 truncate">-</p>
+                            <p id="dtBStatTopProcSub" class="text-[11px] text-zinc-500 truncate">-</p>
+                        </div>
+                        <div class="bg-white border border-orange-200 rounded-lg p-3 shadow-sm">
+                            <p class="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Top DT Content</p>
+                            <p id="dtBStatTopMode" class="text-sm font-extrabold text-orange-600 mt-1 truncate">-</p>
+                            <p id="dtBStatTopModeSub" class="text-[11px] text-zinc-500 truncate">-</p>
+                        </div>
+                    </div>
+
+                    <!-- Quick Filter Bar + Legend -->
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-[11px] font-bold text-orange-950 mr-0.5">Paparan:</span>
+                            <button type="button" id="btnDtBFiltTop5" onclick="app.setDtBriefingFilter('top5')" class="btn py-1 px-2.5 text-[11px] btn-dark">Top 5</button>
+                            <button type="button" id="btnDtBFiltGte30" onclick="app.setDtBriefingFilter('gte30')" class="btn py-1 px-2.5 text-[11px] btn-soft">≥ 30 Min</button>
+                            <button type="button" id="btnDtBFiltAll" onclick="app.setDtBriefingFilter('all')" class="btn py-1 px-2.5 text-[11px] btn-soft">Semua</button>
+                            <span id="dtBriefingCountInfo" class="text-[11px] text-zinc-600 font-medium ml-1"></span>
+                        </div>
+                        <div class="flex items-center gap-1.5 text-[10px] font-bold">
+                            <span class="px-2 py-0.5 rounded bg-red-100 text-red-700 border border-red-300">≥ 60m Kritikal</span>
+                            <span class="px-2 py-0.5 rounded bg-orange-100 text-orange-800 border border-orange-300">20–59m Sederhana</span>
+                            <span class="px-2 py-0.5 rounded bg-zinc-100 text-zinc-600 border border-zinc-300">&lt; 20m Rendah</span>
+                        </div>
+                    </div>
+
+                    <!-- Table with Dynamic Columns & Date/Line Sub-Headers -->
+                    <div class="overflow-x-auto bg-white rounded-lg border border-orange-200">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead>
+                                <tr id="dtBriefingTableHead" class="bg-orange-100 text-orange-950 border-b border-orange-200 font-bold">
+                                    <th class="p-2.5">Masa (Time)</th>
+                                    <th class="p-2.5">Process</th>
+                                    <th class="p-2.5">Content DT</th>
+                                    <th class="p-2.5">Repair By</th>
+                                    <th class="p-2.5 text-right min-w-[140px]">Duration (Min)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dtBriefingTableBody" class="divide-y divide-orange-100">
+                                <tr><td colspan="5" class="p-3 text-center text-zinc-500">Tiada data downtime terbaru. Muat naik fail DT dahulu.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
 
@@ -1132,8 +1204,8 @@
             dtData: [], dtSel: { lines: new Set(), cats: new Set(), repairs: new Set(), cws: new Set(), procs: new Set() },
             dtAllModes: [], dtModeTotals: {}, dtSelectedModes: new Set(), dtModeSearch: '', dtModeFilterActive: false,
             dtExpandedCws: new Set(), dtChartMeta: [],
-            dtBriefingAllDates: [], dtBriefingSelectedDates: new Set(), dtBriefingDateSearch: '',
-            monBriefingAllDates: [], monBriefingSelectedDates: new Set(), monBriefingDateSearch: '', 
+            dtBriefingAllDates: [], dtBriefingSelectedDates: new Set(), dtBriefingDateSearch: '', dtBriefingFilter: 'top5',
+            monBriefingAllDates: [], monBriefingSelectedDates: new Set(), monBriefingDateSearch: '', monBriefingFilter: 'top5', 
             charts: {}, scripts: {}, pluginReady: false
         };
 
@@ -2197,6 +2269,7 @@
 
         function renderMonMorningBriefing(rows, isUserChange) {
             const card = $('monBriefingCard');
+            const thead = $('monBriefingTableHead');
             const tbody = $('monBriefingTableBody');
             const lineSel = $('monBriefingLineSelect');
             if (!card || !tbody || !lineSel) return;
@@ -2230,38 +2303,115 @@
             }
 
             const targetLine = lineSel.value;
+            const isSingleLine = !!(targetLine && targetLine !== 'all');
             let filteredRows = baseRows.filter(r => state.monBriefingSelectedDates.has(r.date));
-            if (targetLine && targetLine !== 'all') {
+            if (isSingleLine) {
                 filteredRows = filteredRows.filter(r => r.line === targetLine);
             }
 
+            const fMode = state.monBriefingFilter || 'top5';
+            if ($('btnMonBFiltTop5')) $('btnMonBFiltTop5').className = `btn py-1 px-2.5 text-[11px] ${fMode === 'top5' ? 'btn-dark' : 'btn-soft'}`;
+            if ($('btnMonBFiltGte2')) $('btnMonBFiltGte2').className = `btn py-1 px-2.5 text-[11px] ${fMode === 'gte2' ? 'btn-dark' : 'btn-soft'}`;
+            if ($('btnMonBFiltAll')) $('btnMonBFiltAll').className = `btn py-1 px-2.5 text-[11px] ${fMode === 'all' ? 'btn-dark' : 'btn-soft'}`;
+
+            const totalNg = filteredRows.length;
+            const procTotals = {}, modeTotals = {};
+            filteredRows.forEach(r => {
+                const pKey = r.proc || 'Unknown';
+                procTotals[pKey] = (procTotals[pKey] || 0) + 1;
+                modeTotals[r.ng] = (modeTotals[r.ng] || 0) + 1;
+            });
+            const topProc = Object.keys(procTotals).sort((a, b) => procTotals[b] - procTotals[a])[0];
+            const topMode = Object.keys(modeTotals).sort((a, b) => modeTotals[b] - modeTotals[a])[0];
+
+            if ($('monBStatTotal')) $('monBStatTotal').textContent = `${totalNg.toLocaleString()} NG`;
+            if ($('monBStatSub')) $('monBStatSub').textContent = `${Object.keys(procTotals).length} Process • ${Object.keys(modeTotals).length} NG Mode`;
+            if ($('monBStatTopProc')) $('monBStatTopProc').textContent = topProc || '-';
+            if ($('monBStatTopProcSub')) $('monBStatTopProcSub').textContent = topProc ? `${procTotals[topProc]} NG (${((procTotals[topProc] / totalNg) * 100).toFixed(1)}%)` : '-';
+            if ($('monBStatTopMode')) $('monBStatTopMode').textContent = topMode || '-';
+            if ($('monBStatTopModeSub')) $('monBStatTopModeSub').textContent = topMode ? `${modeTotals[topMode]} NG (${((modeTotals[topMode] / totalNg) * 100).toFixed(1)}%)` : '-';
+
             const groupedMap = {};
             filteredRows.forEach(r => {
-                const key = `${r.date}|${r.line}|${r.proc}|${r.model || '-'}|${r.ng}`;
+                const key = `${r.date}|${r.line}|${r.proc}|${r.model || '-'}`;
                 if (!groupedMap[key]) {
-                    groupedMap[key] = { date: r.date, line: r.line, proc: r.proc, model: r.model || '-', ng: r.ng, qty: 0 };
+                    groupedMap[key] = { date: r.date, line: r.line, proc: r.proc, model: r.model || '-', qty: 0, modes: {} };
                 }
                 groupedMap[key].qty += 1;
+                groupedMap[key].modes[r.ng] = (groupedMap[key].modes[r.ng] || 0) + 1;
             });
 
-            const summaryRows = Object.values(groupedMap).sort((a, b) => {
+            const allProcRows = Object.values(groupedMap).sort((a, b) => {
                 if (a.date !== b.date) return b.date.localeCompare(a.date);
                 return b.qty - a.qty;
             });
 
-            if (!summaryRows.length) {
-                tbody.innerHTML = `<tr><td colspan="6" class="p-3 text-center text-zinc-500">Tiada data YC untuk tarikh & line terpilih.</td></tr>`;
+            let displayRows = allProcRows;
+            if (fMode === 'top5') displayRows = allProcRows.slice(0, 5);
+            else if (fMode === 'gte2') displayRows = allProcRows.filter(r => r.qty >= 2);
+
+            if ($('monBriefingCountInfo')) {
+                $('monBriefingCountInfo').textContent = allProcRows.length
+                    ? `(${displayRows.length} / ${allProcRows.length} process)`
+                    : '';
+            }
+
+            const colCount = isSingleLine ? 4 : 5;
+            if (thead) {
+                thead.innerHTML = `${!isSingleLine ? '<th class="p-2.5">Line</th>' : ''}
+                    <th class="p-2.5">Process (Stesen)</th>
+                    <th class="p-2.5">Model</th>
+                    <th class="p-2.5">Pecahan NG Content</th>
+                    <th class="p-2.5 text-right min-w-[140px]">Jumlah NG</th>`;
+            }
+
+            const maxQty = allProcRows.length ? Math.max(...allProcRows.map(r => r.qty)) : 1;
+
+            if (!displayRows.length) {
+                tbody.innerHTML = `<tr><td colspan="${colCount}" class="p-4 text-center text-zinc-500">Tiada data YC untuk tapisan terpilih.</td></tr>`;
             } else {
-                tbody.innerHTML = summaryRows.map(r => `
-                    <tr class="hover:bg-yellow-100/50 transition">
-                        <td class="p-2 font-semibold text-yellow-950">Line ${esc(r.line)}</td>
-                        <td class="p-2 text-zinc-700 font-semibold">${fmtDate(r.date)}</td>
-                        <td class="p-2 text-zinc-700">${esc(r.proc)}</td>
-                        <td class="p-2 text-zinc-700">${esc(r.model)}</td>
-                        <td class="p-2 font-medium text-zinc-900">${esc(r.ng)}</td>
-                        <td class="p-2 text-right font-bold text-red-600">${r.qty} NG</td>
-                    </tr>
-                `).join('');
+                let lastDate = null;
+                const htmlRows = [];
+                displayRows.forEach(r => {
+                    if (r.date !== lastDate) {
+                        lastDate = r.date;
+                        const subTitle = isSingleLine
+                            ? `📅 ${fmtDate(r.date)} — Line ${esc(targetLine)}`
+                            : `📅 ${fmtDate(r.date)}`;
+                        htmlRows.push(`<tr class="bg-yellow-50/90 border-y border-yellow-200">
+                            <td colspan="${colCount}" class="px-2.5 py-1.5 font-extrabold text-xs text-yellow-950 tracking-wide">${subTitle}</td>
+                        </tr>`);
+                    }
+
+                    const modePills = Object.entries(r.modes)
+                        .sort((a, b) => b[1] - a[1])
+                        .map(([m, c]) => `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-zinc-100 border border-zinc-200 text-zinc-800 text-[11px] font-medium mr-1 mb-1">${esc(m)} <b class="text-zinc-950">(${c})</b></span>`)
+                        .join('');
+
+                    const sevBadge = r.qty >= 5
+                        ? 'bg-red-100 text-red-700 border-red-300'
+                        : (r.qty >= 2 ? 'bg-orange-100 text-orange-800 border-orange-300' : 'bg-zinc-100 text-zinc-600 border-zinc-300');
+                    const sevBar = r.qty >= 5
+                        ? 'bg-red-500'
+                        : (r.qty >= 2 ? 'bg-orange-400' : 'bg-zinc-400');
+                    const barPct = Math.max(8, Math.round((r.qty / maxQty) * 100));
+
+                    htmlRows.push(`<tr class="hover:bg-yellow-50/70 transition align-top">
+                        ${!isSingleLine ? `<td class="p-2.5 whitespace-nowrap font-bold text-yellow-950">Line ${esc(r.line)}</td>` : ''}
+                        <td class="p-2.5 font-bold text-zinc-900">${esc(r.proc)}</td>
+                        <td class="p-2.5 text-zinc-600 whitespace-nowrap">${esc(r.model)}</td>
+                        <td class="p-2.5">${modePills}</td>
+                        <td class="p-2.5 text-right whitespace-nowrap">
+                            <div class="inline-flex items-center justify-end gap-2 w-full">
+                                <div class="w-16 h-2 bg-zinc-100 rounded-full overflow-hidden border border-zinc-200">
+                                    <div class="h-full ${sevBar} rounded-full" style="width:${barPct}%"></div>
+                                </div>
+                                <span class="px-2 py-0.5 rounded-md border font-extrabold text-xs ${sevBadge}">${r.qty} NG</span>
+                            </div>
+                        </td>
+                    </tr>`);
+                });
+                tbody.innerHTML = htmlRows.join('');
             }
             card.classList.remove('hidden');
         }
@@ -2739,6 +2889,7 @@
 
         function renderDtMorningBriefing(rows, isUserChange) {
             const card = $('dtBriefingCard');
+            const thead = $('dtBriefingTableHead');
             const tbody = $('dtBriefingTableBody');
             const lineSel = $('dtBriefingLineSelect');
             if (!card || !tbody || !lineSel) return;
@@ -2775,30 +2926,106 @@
             }
 
             const targetLine = lineSel.value;
+            const isSingleLine = !!(targetLine && targetLine !== 'all');
             let filteredRows = baseRows.filter(r => state.dtBriefingSelectedDates.has(r.date));
-            if (targetLine && targetLine !== 'all') {
+            if (isSingleLine) {
                 filteredRows = filteredRows.filter(r => r.line === targetLine);
             }
 
+            // Update Quick Filter button styles
+            const fMode = state.dtBriefingFilter || 'top5';
+            if ($('btnDtBFiltTop5')) $('btnDtBFiltTop5').className = `btn py-1 px-2.5 text-[11px] ${fMode === 'top5' ? 'btn-dark' : 'btn-soft'}`;
+            if ($('btnDtBFiltGte30')) $('btnDtBFiltGte30').className = `btn py-1 px-2.5 text-[11px] ${fMode === 'gte30' ? 'btn-dark' : 'btn-soft'}`;
+            if ($('btnDtBFiltAll')) $('btnDtBFiltAll').className = `btn py-1 px-2.5 text-[11px] ${fMode === 'all' ? 'btn-dark' : 'btn-soft'}`;
+
+            // Calculate 3 KPI Summary Cards
+            const totalMin = filteredRows.reduce((s, r) => s + (r.duration || 0), 0);
+            const procMin = {}, contentMin = {};
+            filteredRows.forEach(r => {
+                const pKey = r.proc || 'Unknown';
+                procMin[pKey] = (procMin[pKey] || 0) + (r.duration || 0);
+                contentMin[r.content] = (contentMin[r.content] || 0) + (r.duration || 0);
+            });
+            const topProc = Object.keys(procMin).sort((a, b) => procMin[b] - procMin[a])[0];
+            const topContent = Object.keys(contentMin).sort((a, b) => contentMin[b] - contentMin[a])[0];
+
+            if ($('dtBStatTotal')) $('dtBStatTotal').textContent = `${totalMin.toLocaleString()} min`;
+            if ($('dtBStatSub')) $('dtBStatSub').textContent = `${filteredRows.length} kes • ${Object.keys(procMin).length} Process`;
+            if ($('dtBStatTopProc')) $('dtBStatTopProc').textContent = topProc || '-';
+            if ($('dtBStatTopProcSub')) $('dtBStatTopProcSub').textContent = topProc && totalMin ? `${procMin[topProc].toLocaleString()} min (${((procMin[topProc] / totalMin) * 100).toFixed(1)}%)` : '-';
+            if ($('dtBStatTopMode')) $('dtBStatTopMode').textContent = topContent || '-';
+            if ($('dtBStatTopModeSub')) $('dtBStatTopModeSub').textContent = topContent && totalMin ? `${contentMin[topContent].toLocaleString()} min (${((contentMin[topContent] / totalMin) * 100).toFixed(1)}%)` : '-';
+
+            // Sort by Date descending, then Duration descending
             filteredRows.sort((a, b) => {
                 if (a.date !== b.date) return b.date.localeCompare(a.date);
                 return b.duration - a.duration;
             });
 
-            if (!filteredRows.length) {
-                tbody.innerHTML = `<tr><td colspan="7" class="p-3 text-center text-zinc-500">Tiada data downtime untuk tarikh & line terpilih.</td></tr>`;
+            let displayRows = filteredRows;
+            if (fMode === 'top5') displayRows = filteredRows.slice(0, 5);
+            else if (fMode === 'gte30') displayRows = filteredRows.filter(r => r.duration >= 30);
+
+            if ($('dtBriefingCountInfo')) {
+                $('dtBriefingCountInfo').textContent = filteredRows.length
+                    ? `(${displayRows.length} / ${filteredRows.length} kes)`
+                    : '';
+            }
+
+            const colCount = isSingleLine ? 5 : 6;
+            if (thead) {
+                thead.innerHTML = `${!isSingleLine ? '<th class="p-2.5">Line</th>' : ''}
+                    <th class="p-2.5">Masa (Time)</th>
+                    <th class="p-2.5">Process</th>
+                    <th class="p-2.5">Content DT</th>
+                    <th class="p-2.5">Repair By</th>
+                    <th class="p-2.5 text-right min-w-[140px]">Duration (Min)</th>`;
+            }
+
+            const maxDur = filteredRows.length ? Math.max(...filteredRows.map(r => r.duration || 0), 1) : 1;
+
+            if (!displayRows.length) {
+                tbody.innerHTML = `<tr><td colspan="${colCount}" class="p-4 text-center text-zinc-500">Tiada data downtime untuk tapisan terpilih.</td></tr>`;
             } else {
-                tbody.innerHTML = filteredRows.map(r => `
-                    <tr class="hover:bg-orange-100/40 transition">
-                        <td class="p-2 font-semibold text-orange-950">Line ${esc(r.line)}</td>
-                        <td class="p-2 text-zinc-700 font-semibold">${fmtDate(r.date)}</td>
-                        <td class="p-2 text-zinc-700 font-semibold">${fmtTime(r.time || '08:00:00')}</td>
-                        <td class="p-2 font-bold text-orange-600">${r.duration} min</td>
-                        <td class="p-2 text-zinc-700">${esc(r.proc)}</td>
-                        <td class="p-2 font-medium text-zinc-900">${esc(r.content)}</td>
-                        <td class="p-2 text-zinc-600">${esc(r.repair || '-')}</td>
-                    </tr>
-                `).join('');
+                let lastDate = null;
+                const htmlRows = [];
+                displayRows.forEach(r => {
+                    if (r.date !== lastDate) {
+                        lastDate = r.date;
+                        const subTitle = isSingleLine
+                            ? `📅 ${fmtDate(r.date)} — Line ${esc(targetLine)}`
+                            : `📅 ${fmtDate(r.date)}`;
+                        htmlRows.push(`<tr class="bg-orange-50/90 border-y border-orange-200">
+                            <td colspan="${colCount}" class="px-2.5 py-1.5 font-extrabold text-xs text-orange-950 tracking-wide">${subTitle}</td>
+                        </tr>`);
+                    }
+
+                    const dur = r.duration || 0;
+                    const sevBadge = dur >= 60
+                        ? 'bg-red-100 text-red-700 border-red-300'
+                        : (dur >= 20 ? 'bg-orange-100 text-orange-800 border-orange-300' : 'bg-zinc-100 text-zinc-600 border-zinc-300');
+                    const sevBar = dur >= 60
+                        ? 'bg-red-500'
+                        : (dur >= 20 ? 'bg-orange-400' : 'bg-zinc-400');
+                    const barPct = Math.max(8, Math.round((dur / maxDur) * 100));
+
+                    htmlRows.push(`<tr class="hover:bg-orange-50/70 transition">
+                        ${!isSingleLine ? `<td class="p-2.5 whitespace-nowrap font-bold text-orange-950">Line ${esc(r.line)}</td>` : ''}
+                        <td class="p-2.5 whitespace-nowrap text-zinc-700 font-semibold">${fmtTime(r.time || '08:00:00')}</td>
+                        <td class="p-2.5 font-bold text-zinc-900">${esc(r.proc)}</td>
+                        <td class="p-2.5 font-medium text-zinc-800">${esc(r.content)}</td>
+                        <td class="p-2.5 text-zinc-600 whitespace-nowrap">${esc(r.repair || '-')}</td>
+                        <td class="p-2.5 text-right whitespace-nowrap">
+                            <div class="inline-flex items-center justify-end gap-2 w-full">
+                                <div class="w-16 h-2 bg-zinc-100 rounded-full overflow-hidden border border-zinc-200">
+                                    <div class="h-full ${sevBar} rounded-full" style="width:${barPct}%"></div>
+                                </div>
+                                <span class="px-2 py-0.5 rounded-md border font-extrabold text-xs ${sevBadge}">${dur} min</span>
+                            </div>
+                        </td>
+                    </tr>`);
+                });
+                tbody.innerHTML = htmlRows.join('');
             }
             card.classList.remove('hidden');
         }
@@ -3638,6 +3865,10 @@
             renderDtMorningBriefing(rows, isUserChange) {
                 renderDtMorningBriefing(rows, isUserChange);
             },
+            setDtBriefingFilter(mode) {
+                state.dtBriefingFilter = mode;
+                renderDtMorningBriefing(null, true);
+            },
             toggleDtBriefingDateDropdown() {
                 const menu = $('dtBriefingDateMenu');
                 menu.classList.toggle('hidden');
@@ -3659,6 +3890,10 @@
             },
             renderMonMorningBriefing(rows, isUserChange) {
                 renderMonMorningBriefing(rows, isUserChange);
+            },
+            setMonBriefingFilter(mode) {
+                state.monBriefingFilter = mode;
+                renderMonMorningBriefing(null, true);
             },
             toggleMonBriefingDateDropdown() {
                 const menu = $('monBriefingDateMenu');
