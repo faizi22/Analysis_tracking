@@ -600,13 +600,13 @@
             </div>
 
                         <!-- Morning Briefing Section: With Toggle, Date Dropdown, dedicated Line Slicer, and Sorted by Duration Descending -->
-            <div id="dtBriefingCard" class="hidden card p-4 bg-orange-50/60 border border-orange-200 rounded-xl space-y-3 select-none transition-all duration-200">
-                <div ondblclick="app.toggleDtBriefingContent()" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-orange-200 cursor-pointer" title="Dwi-klik di sini untuk Sembunyi / Papar jadual taklimat">
+            <div id="dtBriefingCard" ondblclick="app.toggleDtBriefingContent()" class="hidden card p-4 bg-orange-50/60 border border-orange-200 rounded-xl space-y-3 select-none transition-all duration-200 cursor-pointer" title="Dwi-klik di mana-mana pada kad ini untuk Sembunyi / Papar jadual taklimat">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-orange-200" onclick="event.stopPropagation();">
                     <div class="flex items-center gap-2">
                         <span class="px-2 py-0.5 text-[10px] font-bold uppercase bg-orange-500 text-white rounded">Briefing Pagi</span>
-                        <h3 class="text-sm font-bold text-orange-950">📢 Laporan Downtime Semalam (Dwi-klik tajuk untuk Sembunyi/Papar ↕)</h3>
+                        <h3 class="text-sm font-bold text-orange-950">📢 Laporan Downtime Semalam (Dwi-klik kad untuk Sembunyi/Papar ↕)</h3>
                     </div>
-                    <div class="flex flex-wrap items-center gap-2" onclick="event.stopPropagation();">
+                    <div class="flex flex-wrap items-center gap-2">
                         <div class="flex items-center gap-1">
                             <span class="text-[11px] font-bold text-orange-900">Tarikh:</span>
                             <select id="dtBriefingDateSelect" onchange="app.renderDtMorningBriefing(null, true)" class="inp py-1 px-2 text-xs w-36 bg-white border-orange-300 font-semibold text-orange-950 outline-none"></select>
@@ -617,12 +617,13 @@
                         </div>
                     </div>
                 </div>
-                <div id="dtBriefingBody" class="overflow-x-auto">
+                <div id="dtBriefingBody" class="overflow-x-auto" onclick="event.stopPropagation();">
                     <table class="w-full text-left border-collapse text-xs">
                         <thead>
                             <tr class="bg-orange-100 text-orange-950 border-b border-orange-200 font-bold">
                                 <th class="p-2">Line</th>
                                 <th class="p-2">Tarikh (Date)</th>
+                                <th class="p-2">Masa (Time)</th>
                                 <th class="p-2">Duration (Min)</th>
                                 <th class="p-2">Process</th>
                                 <th class="p-2">Content DT</th>
@@ -630,7 +631,7 @@
                             </tr>
                         </thead>
                         <tbody id="dtBriefingTableBody" class="divide-y divide-orange-100">
-                            <tr><td colspan="6" class="p-3 text-center text-zinc-500">Tiada data downtime terbaru. Muat naik fail DT dahulu.</td></tr>
+                            <tr><td colspan="7" class="p-3 text-center text-zinc-500">Tiada data downtime terbaru. Muat naik fail DT dahulu.</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -2199,7 +2200,8 @@
                 const cat = inferCategory(lineNum || line, proc, rawCat);
                 const repair = repCell ? String(repCell.v).trim() : '';
 
-                dtData.push({ date: d, line, proc, content: contentVal || 'Unspecified DT', duration: durVal, cw, cat, repair });
+                const t = dateCell ? parseExcelTime(dateCell.v, dateCell.v) : '08:00:00';
+                dtData.push({ date: d, time: t, line, proc, content: contentVal || 'Unspecified DT', duration: durVal, cw, cat, repair });
             }
             return { sheetName: best.name, headerRowNum: startRow + 1, dtData };
         }
@@ -2462,7 +2464,7 @@
             renderDtMorningBriefing(rows);
         }
 
-        function renderDtMorningBriefing(rows, isUserChange) {
+                function renderDtMorningBriefing(rows, isUserChange) {
             const card = $('dtBriefingCard');
             const tbody = $('dtBriefingTableBody');
             const dateSel = $('dtBriefingDateSelect');
@@ -2515,12 +2517,13 @@
             filteredRows.sort((a, b) => b.duration - a.duration);
 
             if (!filteredRows.length) {
-                tbody.innerHTML = `<tr><td colspan="6" class="p-3 text-center text-zinc-500">Tiada data downtime untuk tarikh & line terpilih.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="7" class="p-3 text-center text-zinc-500">Tiada data downtime untuk tarikh & line terpilih.</td></tr>`;
             } else {
                 tbody.innerHTML = filteredRows.map(r => `
                     <tr class="hover:bg-orange-100/40 transition">
                         <td class="p-2 font-semibold text-orange-950">Line ${esc(r.line)}</td>
                         <td class="p-2 text-zinc-700">${fmtDate(r.date)}</td>
+                        <td class="p-2 text-zinc-700 font-semibold">${fmtTime(r.time || '08:00:00')}</td>
                         <td class="p-2 font-bold text-orange-600">${r.duration} min</td>
                         <td class="p-2 text-zinc-700">${esc(r.proc)}</td>
                         <td class="p-2 font-medium text-zinc-900">${esc(r.content)}</td>
