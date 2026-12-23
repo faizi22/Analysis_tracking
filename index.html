@@ -1704,6 +1704,20 @@
             if (m) { let hr = +m[1]; const ap = (m[4]||'').toUpperCase(); if (ap==='PM'&&hr<12) hr+=12; if (ap==='AM'&&hr===12) hr=0; return `${String(hr).padStart(2,'0')}:${m[2]}:${m[3]||'00'}`; }
             return '08:00:00';
         }
+
+        function getExcelTimeFromCell(cell) {
+            if (!cell) return '08:00:00';
+            const txt = cell.w || (cell.v ? String(cell.v) : '');
+            const m = txt.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?/i);
+            if (m) {
+                let hr = +m[1];
+                const ap = (m[4] || '').toUpperCase();
+                if (ap === 'PM' && hr < 12) hr += 12;
+                if (ap === 'AM' && hr === 12) hr = 0;
+                return `${String(hr).padStart(2, '0')}:${m[2]}:${m[3] || '00'}`;
+            }
+            return parseExcelTime(cell.v, cell.v);
+        }
         function mountExcelBox(slot) {
             $('excelBoxSlotOp').innerHTML = ''; $('excelBoxSlotDash').innerHTML = '';
             if (!slot) { state.excelSlot = ''; return; }
@@ -2200,7 +2214,7 @@
                 const cat = inferCategory(lineNum || line, proc, rawCat);
                 const repair = repCell ? String(repCell.v).trim() : '';
 
-                const t = dateCell ? parseExcelTime(dateCell.v, dateCell.v) : '08:00:00';
+                const t = dateCell ? getExcelTimeFromCell(dateCell) : '08:00:00';
                 dtData.push({ date: d, time: t, line, proc, content: contentVal || 'Unspecified DT', duration: durVal, cw, cat, repair });
             }
             return { sheetName: best.name, headerRowNum: startRow + 1, dtData };
