@@ -1611,6 +1611,7 @@
             };
 
             const colDate = findColIdx(['Shift Date', 'Date', 'Key-in Date', 'Recorded_Date', 'Tarikh']);
+            const colTime = findColIdx(['TIME', 'Time', 'Masa', 'Downtime Time', 'Stop Time', 'Stopped Time']);
             const colLine = findColIdx(['Line']);
             const colProc = findColIdx(['Process', 'NG Category']);
             const colNg = findColIdx(['NG Content', 'NG_Mode', 'NG Mode', 'Defect', 'Defect_Mode', 'NG Category']);
@@ -1627,6 +1628,7 @@
                 if (!ngVal) continue;
 
                 const dateCell = colDate !== null ? ws[XLSX.utils.encode_cell({ r: r, c: colDate })] : null;
+                const timeCell = colTime !== null ? ws[XLSX.utils.encode_cell({ r: r, c: colTime })] : null;
                 const lineCell = colLine !== null ? ws[XLSX.utils.encode_cell({ r: r, c: colLine })] : null;
                 const procCell = colProc !== null ? ws[XLSX.utils.encode_cell({ r: r, c: colProc })] : null;
                 const cwCell = colCw !== null ? ws[XLSX.utils.encode_cell({ r: r, c: colCw })] : null;
@@ -2182,6 +2184,7 @@
             const findColIdx = aliases => { for (const a of aliases) { const idx = lookup[normKey(a)]; if (idx !== undefined) return idx; } return null; };
 
             const colDate = findColIdx(['DATE', 'Shift Date', 'Date', 'Stopped Time', 'Tarikh']);
+            const colTime = findColIdx(['TIME', 'Time', 'Masa', 'Downtime Time', 'Stop Time', 'Stopped Time']);
             const colLine = findColIdx(['Line', 'LINE']);
             const colProc = findColIdx(['Process', 'PROCESS']);
             const colContent = findColIdx(['DOWNTIME CONTENT', 'Downtime Content', 'DT Content', 'Content', 'Issue', 'Problem']);
@@ -2218,7 +2221,7 @@
                 const cat = inferCategory(lineNum || line, proc, rawCat);
                 const repair = repCell ? String(repCell.v).trim() : '';
 
-                const t = dateCell ? getExcelTimeFromCell(dateCell) : '08:00:00';
+                const t = (timeCell && timeCell.v) ? getExcelTimeFromCell(timeCell) : (dateCell ? getExcelTimeFromCell(dateCell) : '08:00:00');
                 dtData.push({ date: d, time: t, line, proc, content: contentVal || 'Unspecified DT', duration: durVal, cw, cat, repair });
             }
             return { sheetName: best.name, headerRowNum: startRow + 1, dtData };
