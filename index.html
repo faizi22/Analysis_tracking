@@ -452,6 +452,7 @@
                         📥 Upload YC Excel / CSV
                         <input type="file" id="monFileInput" accept=".xlsx,.xls,.csv" class="hidden">
                     </label>
+                    <button type="button" onclick="app.syncYcOneDrive()" class="btn btn-soft-blue" title="Auto-sync file YC dari folder OneDrive/SharePoint tempatan">🔄 Auto-Sync YC</button>
                     <button type="button" onclick="app.resetMonFilters()" class="btn btn-soft-amber">↺ Reset Slicers</button>
                 </div>
             </div>
@@ -700,6 +701,7 @@
                         📥 Upload DT Excel / CSV
                         <input type="file" id="dtFileInput" accept=".xlsx,.xls,.csv" class="hidden">
                     </label>
+                    <button type="button" onclick="app.syncDtOneDrive()" class="btn btn-soft-blue" title="Auto-sync file DT dari folder OneDrive/SharePoint tempatan">🔄 Auto-Sync DT</button>
                     <button type="button" onclick="app.resetDtFilters()" class="btn btn-soft-amber">↺ Reset Slicers</button>
                 </div>
             </div>
@@ -3809,7 +3811,100 @@
         }
 
         // ================= APP CONTROLLER =================
+        
+        // ================= INDEXEDDB UTILS FOR FILE SYSTEM ACCESS API =================
+        const dbName = "ng_tracker_fs_db";
+        const storeName = "handles";
+        function getDB() {
+            return new Promise((resolve, reject) => {
+                const req = indexedDB.open(dbName, 1);
+                req.onupgradeneeded = () => req.result.createObjectStore(storeName);
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error);
+            });
+        }
+        async function saveHandle(key, handle) {
+            const db = await getDB();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(storeName, "readwrite");
+                tx.objectStore(storeName).put(handle, key);
+                tx.oncomplete = () => resolve();
+                tx.onerror = () => reject(tx.error);
+            });
+        }
+        async function getHandle(key) {
+            const db = await getDB();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(storeName, "readonly");
+                const req = tx.objectStore(storeName).get(key);
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error);
+            });
+        }
+        async function verifyPermission(fileHandle, readWrite) {
+            const options = {};
+            if (readWrite) { options.mode = 'readwrite'; }
+            if ((await fileHandle.queryPermission(options)) === 'granted') { return true; }
+            if ((await fileHandle.requestPermission(options)) === 'granted') { return true; }
+            return false;
+        }
+
+
         window.app = {
+
+            async syncYcOneDrive() {
+                try {
+                    let handle = await getHandle("yc_file_handle");
+                    if (!handle) {
+                        showAlert("Sila pilih fail YC dari OneDrive/SharePoint tempatan anda untuk setup kali pertama.", "success");
+                        const [fileHandle] = await window.showOpenFilePicker({
+                            types: [{ description: 'Excel/CSV Files', accept: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'], 'application/vnd.ms-excel': ['.xls'], 'text/csv': ['.csv'] } }],
+                            multiple: false
+                        });
+                        if (fileHandle) {
+                            await saveHandle("yc_file_handle", fileHandle);
+                            handle = fileHandle;
+                        } else {
+                            return;
+                        }
+                    }
+                    const hasPerm = await verifyPermission(handle, false);
+                    if (!hasPerm) return showAlert("Kebenaran akses fail ditolak oleh pelayar.", "error");
+                    const file = await handle.getFile();
+                    handleYcFileUpload(file, 'monitoring');
+                } catch (err) {
+                    if (err.name !== 'AbortError') {
+                        showAlert("Ralat Auto-Sync YC: " + err.message, "error");
+                    }
+                }
+            },
+            async syncDtOneDrive() {
+                try {
+                    let handle = await getHandle("dt_file_handle");
+                    if (!handle) {
+                        showAlert("Sila pilih fail DT dari OneDrive/SharePoint tempatan anda untuk setup kali pertama.", "success");
+                        const [fileHandle] = await window.showOpenFilePicker({
+                            types: [{ description: 'Excel/CSV Files', accept: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'], 'application/vnd.ms-excel': ['.xls'], 'text/csv': ['.csv'] } }],
+                            multiple: false
+                        });
+                        if (fileHandle) {
+                            await saveHandle("dt_file_handle", fileHandle);
+                            handle = fileHandle;
+                        } else {
+                            return;
+                        }
+                    }
+                    const hasPerm = await verifyPermission(handle, false);
+                    if (!hasPerm) return showAlert("Kebenaran akses fail ditolak oleh pelayar.", "error");
+                    const file = await handle.getFile();
+                    handleDtFileUpload(file);
+                } catch (err) {
+                    if (err.name !== 'AbortError') {
+                        showAlert("Ralat Auto-Sync DT: " + err.message, "error");
+                    }
+                }
+            },
+
             switchTab(tab) {
                 ['operator','dashboard','monitoring','monitoringDt','admin'].forEach(k => {
                     $(`section${k[0].toUpperCase()+k.slice(1)}`).classList.toggle('hidden', k !== tab);
