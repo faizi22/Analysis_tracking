@@ -2348,9 +2348,22 @@
                 return b.qty - a.qty;
             });
 
+            const riskWords = ['no solder', 'melting', 'crack', 'fall', 'solder bridge', 'copper', 'lift', 'hit', 'damage', 'overflow', 'lifted', 'drop', 'double', 'gap', 'screw head damage', 'bubble'];
+            const hasRisk = modes => Object.keys(modes).some(m => {
+                const low = m.toLowerCase();
+                return riskWords.some(w => low.includes(w));
+            });
+
             let displayRows = allProcRows;
-            if (fMode === 'top5') displayRows = allProcRows.slice(0, 5);
-            else if (fMode === 'gte2') displayRows = allProcRows.filter(r => r.qty >= 2);
+            if (fMode === 'top5') {
+                const top5 = allProcRows.slice(0, 5);
+                const top5Keys = new Set(top5.map(x => `${x.date}|${x.line}|${x.proc}|${x.model}`));
+                const risks = allProcRows.filter(x => !top5Keys.has(`${x.date}|${x.line}|${x.proc}|${x.model}`) && hasRisk(x.modes));
+                risks.forEach(r => r._isRiskIncluded = true);
+                displayRows = [...top5, ...risks];
+            } else if (fMode === 'gte2') {
+                displayRows = allProcRows.filter(r => r.qty >= 2);
+            }
 
             if ($('monBriefingCountInfo')) {
                 $('monBriefingCountInfo').textContent = allProcRows.length
@@ -2406,9 +2419,10 @@
                         : (r.qty >= 2 ? 'bg-orange-500' : 'bg-zinc-400');
                     const barPct = Math.max(8, Math.round((r.qty / maxQty) * 100));
 
-                    htmlRows.push(`<tr class="hover:bg-yellow-50/70 transition align-top">
+                    const rowBg = r._isRiskIncluded ? 'bg-red-50/30 hover:bg-red-50/50' : 'hover:bg-yellow-50/70';
+                    htmlRows.push(`<tr class="${rowBg} transition align-top">
                         ${!isSingleLine ? `<td class="p-2.5 whitespace-nowrap font-bold text-yellow-950">Line ${esc(r.line)}</td>` : ''}
-                        <td class="p-2.5 font-bold text-zinc-900">${esc(r.proc)}</td>
+                        <td class="p-2.5 font-bold text-zinc-900">${esc(r.proc)}${r._isRiskIncluded ? ' <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-[10px] font-extrabold bg-red-100 text-red-700 border border-red-200 ml-1.5 shadow-sm">⚠️ RISK ITEM</span>' : ''}</td>
                         <td class="p-2.5 text-zinc-600 whitespace-nowrap">${esc(r.model)}</td>
                         <td class="p-2.5">${modePills}</td>
                         <td class="p-2.5 text-right whitespace-nowrap">
