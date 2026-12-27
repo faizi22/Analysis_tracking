@@ -65,6 +65,116 @@
         body:not(.dark-mode) #dtChartCard #dtGroupSelect,
         body:not(.dark-mode) #dtChartCard #dtBenchmarkInput,
         body:not(.dark-mode) #dtChartCard .dt-target-box { background: #f4f4f5 !important; color: #18181b !important; border-color: #d4d4d8 !important; }
+    
+/* NG Tracker | Workspace presentation */
+body {
+ --ink:#102941; --muted:#52677b; --line:#d9e3eb; --paper:#fff;
+ --soft:#f2f6fa; --accent:#00796d; --tint:#ddf6f0;
+ background:radial-gradient(ellipse at 45% 0%,#dbeeea80,transparent 58%),#f1f5f9;
+ color:var(--ink); font-family:Inter,system-ui,sans-serif;
+}
+body.dark-mode {
+ --ink:#ebf4fa; --muted:#afc1d1; --line:#334558; --paper:#172537;
+ --soft:#101c2c; --accent:#60e0c7; --tint:#153f41; background:#0d1725; color:var(--ink)
+}
+body header,body.dark-mode header {
+ background:var(--paper)!important; border-color:var(--line)!important;
+ box-shadow:0 3px 14px #122f4908; z-index:45
+}
+header>div:first-child{height:68px;position:relative}
+header>div>div:first-child span:last-child{font-size:18px;letter-spacing:-.65px}
+.brand{display:grid;place-items:center;background:#00796d;color:white;width:34px;height:34px;border-radius:10px}
+.brand svg{width:25px;height:25px}
+nav .mini{display:none}
+header nav .btn{color:var(--muted);gap:7px;padding:10px 12px;white-space:nowrap}
+header nav .btn:hover:not(:disabled),header nav .btn.btn-dark{color:var(--accent);background:var(--tint);box-shadow:none}
+header nav .btn.btn-dark{font-weight:700}
+body main.max-w-7xl{padding-top:28px}
+body .card,body.dark-mode .card{
+ border-color:var(--line);border-radius:16px;
+ box-shadow:0 2px 4px #132f4904,0 9px 26px #132f4907
+}
+body.dark-mode .card{background-color:var(--paper);color:var(--ink)}
+body .btn{border-radius:9px;transition:background-color .17s,box-shadow .17s,transform .14s,color .17s}
+body .btn-dark,body .btn-green{background:#00796d;color:white}
+body .btn-dark:hover:not(:disabled),body .btn-green:hover:not(:disabled){background:#006259}
+body .btn:not(:disabled):active{transform:scale(.978)}
+body :is(button,a,input,select,textarea,summary):focus-visible{outline:3px solid #14b8a6;outline-offset:2px}
+body .inp,body.dark-mode .inp{border-radius:9px;border-color:var(--line);transition:border-color .18s,box-shadow .18s}
+body .inp:hover:enabled{border-color:#89a5b4}
+body .inp:focus{border-color:var(--accent);box-shadow:0 0 0 3px #12b7a522;outline:none}
+body .lbl,body.dark-mode .lbl{font-size:12px;text-transform:none;letter-spacing:0;font-weight:600;color:var(--muted)}
+body :is(select,input,textarea){max-width:100%;min-width:0}
+body select:enabled{cursor:pointer}
+body .grid>*{min-width:0}
+body .modal-bg{background:#06192ead;backdrop-filter:blur(5px)}
+body .modal-bg>div{border-radius:18px;max-height:92dvh;overflow-y:auto}
+body table{font-variant-numeric:tabular-nums}
+body tbody tr{transition:background-color .14s}
+body .slicer-btn{border-radius:7px}
+#sectionOperator,#sectionAdmin{max-width:780px;padding:0;border-radius:20px;box-shadow:0 16px 48px #1232520c,0 2px 6px #12325206}
+#sectionOperator>div:first-child,#sectionAdmin>div:first-child,main section>.bg-zinc-900.rounded-xl{
+ background:linear-gradient(112deg,#102940 12%,#123c50 65%,#075b60);
+ color:#fff;position:relative;isolation:isolate;flex-wrap:wrap;gap:14px
+}
+#sectionOperator>div:first-child,#sectionAdmin>div:first-child{
+ padding:24px 30px;margin:0;border-radius:19px 19px 0 0;border:0
+}
+:is(#sectionOperator,#sectionAdmin)>div:first-child:after,main section>.bg-zinc-900.rounded-xl:after{
+ content:"";position:absolute;inset:0;border-radius:inherit;z-index:-1;pointer-events:none;
+ background:radial-gradient(#9deada50 1px,transparent 1.2px) right top/11px 11px;
+ mask-image:linear-gradient(90deg,transparent 43%,black)
+}
+:is(#sectionOperator,#sectionAdmin)>div:first-child>div:first-child{flex:1 1 330px}
+:is(#sectionOperator,#sectionAdmin) h1,.dashTitle{font-size:clamp(19px,2vw,24px);line-height:1.25;letter-spacing:-.035em;font-weight:700}
+:is(#sectionOperator,#sectionAdmin) h1:before,.dashTitle:before{
+ content:"OPERATOR INPUT";display:block;font-size:10px;letter-spacing:.17em;color:#70e3ce;margin-bottom:7px
+}
+#sectionAdmin h1:before{content:"ADMINISTRATION"}
+.dashTitle:before{content:"DASHBOARD";color:var(--accent)}
+body :is(#sectionOperator,#sectionAdmin)>div:first-child p.text-zinc-500{color:#d1e3ee!important;line-height:1.55;margin-top:6px;max-width:440px}
+#sectionOperator>div:first-child button{background:#d6fff2;color:#005749;border:none;padding:11px 15px}
+#sectionOperator>div:first-child button:hover{background:white}
+#ngForm,#sectionAdmin>div:not(:first-child){padding:24px 30px 28px}
+#ngForm .grid{gap:16px 22px}
+#ngForm .inp,#adminLoginBox .inp{min-height:43px;font-size:14px;padding:10px 12px;background:var(--paper);color:var(--ink)}
+#ngForm .inp:disabled,#ngForm :is(#recordedDate,#recordedTime){background:var(--soft);color:var(--muted)}
+.dark-mode #ngForm input{color-scheme:dark}
+#ngForm .text-zinc-400{color:var(--muted)}
+#ngForm textarea{display:block;resize:vertical}
+#ngForm>button,#adminLoginBox>button{min-height:46px;gap:9px;box-shadow:0 4px 12px #00796d22}
+#excelBoxSlotOp:empty{display:none}
+body.dark-mode :is(.text-zinc-900,.text-zinc-950):not([class*="bg-"]){color:var(--ink)}
+body.dark-mode :is([class*="bg-yellow-50"],[class*="bg-orange-50"],[class*="bg-indigo-50"],[class*="bg-emerald-50"],[class*="bg-blue-50"]):not(.inp){color:#162e46}
+body.dark-mode :is(#monBriefingCard,#dtBriefingCard){background:#fff8e9;color:#372b14}
+@media(max-width:1020px){
+ header>div:first-child{height:auto;display:block;padding-top:10px;padding-bottom:6px}
+ header nav{margin-top:8px;justify-content:space-between}
+ header nav .btn{flex:1;padding:7px 2px;gap:4px}
+ header #btnThemeMode{position:absolute;right:16px;top:11px;padding:6px 12px}
+}
+@media(max-width:730px){
+ nav .full{display:none}nav .mini{display:inline}
+ header nav .btn{font-size:11px;flex-direction:column}
+ body main.max-w-7xl{padding:12px}
+ #sectionOperator>div:first-child,#sectionAdmin>div:first-child,#ngForm,#sectionAdmin>div:not(:first-child){padding:18px}
+ #ngForm .grid{gap:13px}
+ #ngForm .inp{padding:9px;font-size:16px}
+ #ngForm input:is([type=date],[type=time]){font-size:13px;padding:6px}
+ #ngForm .flex.justify-between,main .card .flex.justify-between:not(.flex-col),main section>.bg-zinc-900 .flex{flex-wrap:wrap;gap:6px}
+ main .flex.flex-wrap>*{max-width:100%}
+ main .card>.flex.flex-wrap>.flex:has(input[type=date]){flex-wrap:wrap}
+ #modeDropdownMenu{max-width:calc(100vw - 64px)}
+ body .modal-bg{padding:8px}
+}
+@media(max-width:380px){#ngForm>.grid{grid-template-columns:1fr}header>div:first-child{padding-inline:7px}header nav .btn{font-size:10px}}
+@media(prefers-reduced-motion:no-preference){
+ main>section:not(.hidden),.modal-bg:not(.hidden)>div,#excelBoxSlotOp:not(:empty){animation:reveal .21s ease-out}
+ @keyframes reveal{from{opacity:0;translate:0 4px}to{opacity:1;translate:0 0}}
+}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+#sectionDashboard canvas{max-width:100%}
+
     </style>
 </head>
 <body class="antialiased min-h-screen">
@@ -72,15 +182,15 @@
     <header class="bg-white border-b border-zinc-200 sticky top-0 z-30">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between h-14">
             <div class="flex items-center gap-2">
-                <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
+                <span class="brand"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19V9l5-4v14m5 0V5l6 5v9M3 14h5m5-1h6"/></svg></span>
                 <span class="font-bold tracking-tight text-sm sm:text-base">NG Tracker</span>
             </div>
-            <nav class="flex items-center gap-1">
-                <button type="button" id="tabOperator" onclick="app.switchTab('operator')" class="btn btn-dark">Operator Input</button>
-                <button type="button" id="tabDashboard" onclick="app.switchTab('dashboard')" class="btn text-zinc-500 hover:text-zinc-900">Dashboard</button>
-                <button type="button" id="tabMonitoring" onclick="app.switchTab('monitoring')" class="btn text-zinc-500 hover:text-zinc-900">Monitoring YC</button>
-                <button type="button" id="tabMonitoringDt" onclick="app.switchTab('monitoringDt')" class="btn text-zinc-500 hover:text-zinc-900">Monitoring DT</button>
-                <button type="button" id="tabAdmin" onclick="app.switchTab('admin')" class="btn text-zinc-500 hover:text-zinc-900">Admin</button>
+            <nav aria-label="Workspace" class="flex items-center gap-1">
+                <button type="button" id="tabOperator" onclick="app.switchTab('operator')" class="btn btn-dark" aria-label="Operator Input"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H5v16h14V5h-4M9 3h6v4H9zM9 12h6m-6 4h4"/></svg><span class="full">Operator Input</span><span class="mini">Input</span></button>
+                <button type="button" id="tabDashboard" onclick="app.switchTab('dashboard')" class="btn text-zinc-500 hover:text-zinc-900" aria-label="Dashboard"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h7v10H3zM14 3h7v6h-7zM3 17h7v4H3zM14 13h7v8h-7z"/></svg><span class="full">Dashboard</span><span class="mini">Dashboard</span></button>
+                <button type="button" id="tabMonitoring" onclick="app.switchTab('monitoring')" class="btn text-zinc-500 hover:text-zinc-900" aria-label="Monitoring YC"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg><span class="full">Monitoring YC</span><span class="mini">YC</span></button>
+                <button type="button" id="tabMonitoringDt" onclick="app.switchTab('monitoringDt')" class="btn text-zinc-500 hover:text-zinc-900" aria-label="Monitoring DT"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v5l4 2M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0"/></svg><span class="full">Monitoring DT</span><span class="mini">DT</span></button>
+                <button type="button" id="tabAdmin" onclick="app.switchTab('admin')" class="btn text-zinc-500 hover:text-zinc-900" aria-label="Admin"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM9 11l2 2 4-4"/></svg><span class="full">Admin</span><span class="mini">Admin</span></button>
                 <button type="button" id="btnThemeMode" onclick="app.toggleThemeMode()" class="btn btn-soft ml-1" title="Tukar Light / Dark Mode">🌙 Dark</button>
             </nav>
         </div>
@@ -94,30 +204,30 @@
             <div class="mb-5 flex items-center justify-between gap-2">
                 <div>
                     <h1 class="text-base sm:text-lg font-bold">Log NG & Machine Parameters</h1>
-                    <p class="text-xs text-zinc-500">Isi manual atau muat naik Excel (Template / YC Raw Data) & gabung Param1–15.</p>
+                    <p class="text-xs text-zinc-500">Isi secara manual atau import Excel (Template / YC Raw Data) untuk gabungkan Param1–15.</p>
                 </div>
-                <button type="button" onclick="app.toggleExcelBox('operator')" class="btn btn-soft-green shrink-0">📥 Upload Excel</button>
+                <button type="button" onclick="app.toggleExcelBox('operator')" class="btn btn-soft-green shrink-0"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6"/></svg> Upload Excel</button>
             </div>
             <form id="ngForm" class="space-y-4">
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                        <label class="lbl">Theme</label>
+                        <label for="opThemeSelect" class="lbl">Theme</label>
                         <select id="opThemeSelect" class="inp bg-indigo-50/50 border-indigo-200 font-semibold"><option value="all">All Themes</option></select>
                     </div>
                     <div>
-                        <label class="lbl">Machine / Project <span class="text-red-500">*</span></label>
+                        <label for="projectSelect" class="lbl">Machine / Project <span class="text-red-500">*</span></label>
                         <select id="projectSelect" required class="inp"><option value="">Loading projects...</option></select>
                     </div>
                 </div>
                 <!-- Reusable Excel Import / Sync Box -->
                 <div id="excelBoxSlotOp"></div>
                 <div class="grid grid-cols-2 gap-3">
-                    <div><label class="lbl">Date</label><input type="date" id="recordedDate" required class="inp bg-zinc-50"></div>
-                    <div><label class="lbl">Time</label><input type="time" id="recordedTime" step="1" required class="inp bg-zinc-50"></div>
+                    <div><label for="recordedDate" class="lbl">Date</label><input type="date" id="recordedDate" required class="inp bg-zinc-50"></div>
+                    <div><label for="recordedTime" class="lbl">Time</label><input type="time" id="recordedTime" step="1" required class="inp bg-zinc-50"></div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div><label class="lbl">Operator ID / Name <span class="text-red-500">*</span></label><input type="text" id="operatorName" required placeholder="e.g. OP-102" class="inp"></div>
-                    <div><label class="lbl">NG Mode (Defect) <span class="text-red-500">*</span></label><select id="ngModeSelect" required disabled class="inp"><option value="">Select Project First</option></select></div>
+                    <div><label for="operatorName" class="lbl">Operator ID / Name <span class="text-red-500">*</span></label><input type="text" id="operatorName" required placeholder="e.g. OP-102" class="inp"></div>
+                    <div><label for="ngModeSelect" class="lbl">NG Mode (Defect) <span class="text-red-500">*</span></label><select id="ngModeSelect" required disabled class="inp"><option value="">Select Project First</option></select></div>
                 </div>
                 <div id="dynamicParamsContainer" class="space-y-2.5 pt-3 border-t border-zinc-100 hidden">
                     <div class="flex justify-between items-center">
@@ -130,13 +240,14 @@
                     <div class="flex justify-between mb-1"><label for="ngTotalOutput" class="lbl mb-0">Total Output Units (Opt)</label><span class="text-[11px] text-zinc-400">For exact NG Rate %</span></div>
                     <input type="number" step="1" min="0" id="ngTotalOutput" placeholder="e.g. 500" class="inp bg-zinc-50/60">
                 </div>
-                <div><label class="lbl">Remarks (Opt)</label><textarea id="remarks" rows="2" placeholder="Action taken or notes..." class="inp"></textarea></div>
-                <button type="submit" class="btn btn-dark w-full py-2.5 text-sm">Save NG Record</button>
+                <div><label for="remarks" class="lbl">Remarks (Opt)</label><textarea id="remarks" rows="2" placeholder="Action taken or notes..." class="inp"></textarea></div>
+                <button type="submit" class="btn btn-dark w-full py-2.5 text-sm"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg>Save NG Record</button>
             </form>
         </section>
 
         <!-- ================= SECTION 2: DASHBOARD ================= -->
         <section id="sectionDashboard" class="hidden space-y-5">
+            <h1 class="dashTitle">NG performance</h1>
             <!-- Filter & Action Toolbar -->
             <div class="card p-3.5 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
                 <div class="flex flex-wrap items-center gap-2">
@@ -944,7 +1055,7 @@
                 <button type="button" id="btnLockAdmin" onclick="app.lockAdmin()" class="hidden btn btn-soft">Lock Admin</button>
             </div>
             <div id="adminLoginBox" class="space-y-3">
-                <div><label class="lbl">Admin Password</label><input type="password" id="adminPassword" placeholder="Enter admin password" onkeydown="if(event.key==='Enter'){event.preventDefault();app.verifyAdmin();}" class="inp"></div>
+                <div><label for="adminPassword" class="lbl">Admin Password</label><input type="password" id="adminPassword" placeholder="Enter admin password" onkeydown="if(event.key==='Enter'){event.preventDefault();app.verifyAdmin();}" class="inp"></div>
                 <button type="button" onclick="app.verifyAdmin()" class="btn btn-dark w-full py-2.5 text-sm">Unlock Admin</button>
             </div>
             <div id="adminContentWrap" class="hidden space-y-6">
