@@ -493,6 +493,8 @@
                             <span class="text-[11px] font-bold text-yellow-950">Line:</span>
                             <select id="monBriefingLineSelect" onchange="app.renderMonMorningBriefing(null, true)" class="inp py-1 px-2 text-xs w-32 bg-white border-yellow-400 font-semibold text-zinc-900 outline-none"></select>
                         </div>
+                        <button type="button" id="btnSendYcBriefingTg" onclick="app.sendMorningBriefingTelegram('yc', true)" class="hidden btn btn-soft-blue py-1 px-2.5 text-xs" title="Hantar ringkasan Morning Briefing YC (Top 5 & Kritikal) ke Telegram Group">✈️ Hantar Telegram</button>
+                        <button type="button" id="btnTelegramCfgMon" onclick="app.openTelegramModal()" class="hidden btn btn-soft py-1 px-2.5 text-xs" title="Tetapan Bot Telegram (Stealth Mode)">🔔 Telegram</button>
                     </div>
                 </div>
                 <div id="monBriefingBody" class="space-y-3" onclick="event.stopPropagation();">
@@ -742,6 +744,8 @@
                             <span class="text-[11px] font-bold text-orange-900">Line:</span>
                             <select id="dtBriefingLineSelect" onchange="app.renderDtMorningBriefing(null, true)" class="inp py-1 px-2 text-xs w-32 bg-white border-orange-300 font-semibold text-orange-950 outline-none"></select>
                         </div>
+                        <button type="button" id="btnSendDtBriefingTg" onclick="app.sendMorningBriefingTelegram('dt', true)" class="hidden btn btn-soft-blue py-1 px-2.5 text-xs" title="Hantar ringkasan Morning Briefing Downtime (Top 5 & Kritikal) ke Telegram Group">✈️ Hantar Telegram</button>
+                        <button type="button" id="btnTelegramCfgDt" onclick="app.openTelegramModal()" class="hidden btn btn-soft py-1 px-2.5 text-xs" title="Tetapan Bot Telegram (Stealth Mode)">🔔 Telegram</button>
                     </div>
                 </div>
                 <div id="dtBriefingBody" class="space-y-3" onclick="event.stopPropagation();">
@@ -1117,29 +1121,65 @@
     </div>
 
 
-    <!-- TELEGRAM ALERT SETTINGS MODAL (DASHBOARD DAILY TARGET ONLY — CLOUD SYNCED) -->
+    <!-- TELEGRAM ALERT & MORNING BRIEFING SETTINGS MODAL (STEALTH PASSWORD ONLY — CLOUD SYNCED) -->
     <div id="telegramModal" class="modal-bg hidden" onclick="if(event.target===this) app.closeTelegramModal();">
-        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl p-5">
+        <div class="bg-white rounded-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto shadow-2xl p-5">
             <div class="flex items-center justify-between pb-3 mb-3 border-b border-zinc-200">
                 <div>
-                    <h3 class="font-bold text-base">🔔 Tetapan Bot Telegram (Cloud Sync)</h3>
-                    <p class="text-[11px] text-zinc-500">Disimpan di Supabase — automatik sync apabila dibuka di telefon atau browser lain.</p>
+                    <h3 class="font-bold text-base">🔔 Tetapan Bot Telegram & Morning Briefing</h3>
+                    <p class="text-[11px] text-zinc-500">Cloud Sync di Supabase — hanya boleh diakses melalui kata laluan khas (<code>faizi22</code>).</p>
                 </div>
                 <button type="button" onclick="app.closeTelegramModal()" class="btn btn-soft py-1">✕</button>
             </div>
             <div class="space-y-3 text-xs">
-                <div>
-                    <label class="lbl">Telegram Bot Token (dari @BotFather)</label>
-                    <input type="password" id="tgBotToken" placeholder="e.g. 123456789:ABCdefGHIjklMNO..." class="inp">
-                </div>
-                <div>
-                    <label class="lbl">Chat ID / Group ID</label>
-                    <input type="text" id="tgChatId" placeholder="e.g. 987654321 atau -1001234567890" class="inp">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="lbl">Telegram Bot Token (@BotFather)</label>
+                        <input type="password" id="tgBotToken" placeholder="123456789:ABCdef..." class="inp">
+                    </div>
+                    <div>
+                        <label class="lbl">Chat ID — Dashboard Daily Alert</label>
+                        <input type="text" id="tgChatId" placeholder="e.g. -1001234567890" class="inp">
+                    </div>
                 </div>
                 <label class="flex items-start gap-2 p-2.5 rounded-lg bg-blue-50 border border-blue-200 cursor-pointer">
                     <input type="checkbox" id="tgEnabled" class="rounded mt-0.5 cursor-pointer">
                     <span class="text-blue-950 font-medium">Aktifkan Push Notification automatik apabila <b>Daily NG &gt; Daily Target</b> di Tab Dashboard</span>
                 </label>
+
+                <!-- MORNING BRIEFING (YC & DOWNTIME) SECTION -->
+                <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <span class="font-extrabold text-amber-950 uppercase tracking-wider text-[11px]">☀️ Morning Briefing Group (YC & Downtime)</span>
+                        <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-amber-200/70 text-amber-900">Top 5 + Kritikal</span>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <div class="sm:col-span-2">
+                            <label class="lbl text-amber-950">Group Chat ID Briefing (Kosong = guna Chat ID atas)</label>
+                            <input type="text" id="tgBriefingChatId" placeholder="e.g. -1009876543210 (Group Briefing)" class="inp border-amber-300">
+                        </div>
+                        <div>
+                            <label class="lbl text-amber-950">Waktu Pagi (Auto)</label>
+                            <input type="time" id="tgBriefingTime" value="08:00" class="inp border-amber-300 font-semibold">
+                        </div>
+                    </div>
+                    <label class="flex items-start gap-2 cursor-pointer pt-0.5">
+                        <input type="checkbox" id="tgBriefingAuto" class="rounded mt-0.5 cursor-pointer">
+                        <span class="text-amber-950 font-medium">Auto-hantar <b>Morning Briefing YC</b> apabila fail YC dimuat naik / Auto-Sync pada waktu pagi</span>
+                    </label>
+                    <label class="flex items-start gap-2 cursor-pointer">
+                        <input type="checkbox" id="tgBriefingAutoDt" class="rounded mt-0.5 cursor-pointer">
+                        <span class="text-amber-950 font-medium">Auto-hantar <b>Morning Briefing Downtime (DT)</b> apabila fail DT dimuat naik / Auto-Sync pada waktu pagi</span>
+                    </label>
+                    <div class="pt-2 border-t border-amber-200/80 flex flex-wrap items-center gap-1.5">
+                        <button type="button" onclick="app.previewMorningBriefing('both')" class="btn btn-soft py-1 px-2.5 text-[11px] bg-white border-amber-300 text-amber-950">👁️ Preview Mesej</button>
+                        <button type="button" id="btnModalSendYc" onclick="app.sendMorningBriefingTelegram('yc', true)" class="btn btn-soft-amber py-1 px-2.5 text-[11px]">📤 Hantar YC</button>
+                        <button type="button" id="btnModalSendDt" onclick="app.sendMorningBriefingTelegram('dt', true)" class="btn btn-soft-amber py-1 px-2.5 text-[11px]">📤 Hantar DT</button>
+                        <button type="button" id="btnModalSendBoth" onclick="app.sendMorningBriefingTelegram('both', true)" class="btn btn-blue py-1 px-2.5 text-[11px]">🚀 Hantar YC + DT Sekarang</button>
+                    </div>
+                    <pre id="tgBriefingPreviewBox" class="hidden p-2.5 rounded-lg bg-zinc-900 text-zinc-100 text-[11px] whitespace-pre-wrap max-h-48 overflow-y-auto font-mono leading-relaxed"></pre>
+                </div>
+
                 <div class="flex flex-wrap justify-between items-center gap-2 pt-3 border-t border-zinc-100">
                     <button type="button" id="btnTestTelegram" onclick="app.testTelegram()" class="btn btn-soft-blue">🧪 Test Bot</button>
                     <div class="flex gap-1.5">
@@ -1167,6 +1207,7 @@
             PREFS_KEY: 'ng_tracker_dash_prefs_v2',
             TG_KEY: 'ng_tracker_telegram_cfg_v1',
             TG_SENT_KEY: 'ng_tracker_telegram_sent_v1',
+            TG_BRIEF_SENT_KEY: 'ng_tracker_tg_briefing_sent_v1',
             THEME_MODE_KEY: 'ng_tracker_theme_mode_v1',
             APP_SET_TITLE: '__APP_SETTINGS__',
             LOGS_PAGE_SIZE: 100,
@@ -1494,22 +1535,295 @@
             try { localStorage.setItem(CFG.TG_KEY, JSON.stringify(cfg)); } catch {}
         }
         function updateTgBtnBadge() {
-            const btn = $('btnTelegramCfg');
-            if (!btn) return;
             const tg = getTgCfg();
-            const active = !!(tg.enabled && tg.token && tg.chatId);
-            btn.className = `${state.tgUnlocked ? '' : 'hidden '}btn ${active ? 'btn-soft-green' : 'btn-soft'} py-1 text-xs`;
-            btn.textContent = active ? '🔔 Telegram (ON)' : '🔔 Telegram';
+            const activeDash = !!(tg.enabled && tg.token && tg.chatId);
+            const activeBrief = !!((tg.briefingAutoYc || tg.briefingAutoDt) && tg.token && (tg.briefingChatId || tg.chatId));
+            const anyActive = activeDash || activeBrief;
+            ['btnTelegramCfg', 'btnTelegramCfgMon', 'btnTelegramCfgDt'].forEach(id => {
+                const btn = $(id);
+                if (!btn) return;
+                btn.className = `${state.tgUnlocked ? '' : 'hidden '}btn ${anyActive ? 'btn-soft-green' : 'btn-soft'} py-1 px-2.5 text-xs`;
+                btn.textContent = anyActive ? '🔔 Telegram (ON)' : '🔔 Telegram';
+            });
+            ['btnSendYcBriefingTg', 'btnSendDtBriefingTg'].forEach(id => {
+                const sBtn = $(id);
+                if (!sBtn) return;
+                sBtn.classList.toggle('hidden', !state.tgUnlocked);
+            });
         }
         async function sendTelegramMsg(token, chatId, text) {
-            const res = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token.trim())}/sendMessage`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ chat_id: chatId.trim(), text, parse_mode: 'HTML' })
+            const cleanToken = encodeURIComponent(token.trim());
+            const cleanChat = chatId.trim();
+            const chunks = [];
+            if (text.length <= 3900) {
+                chunks.push(text);
+            } else {
+                const lines = text.split('\n');
+                let cur = '';
+                for (const ln of lines) {
+                    if ((cur + '\n' + ln).length > 3800 && cur) {
+                        chunks.push(cur);
+                        cur = ln;
+                    } else {
+                        cur = cur ? (cur + '\n' + ln) : ln;
+                    }
+                }
+                if (cur) chunks.push(cur);
+            }
+            let lastRes = null;
+            for (const part of chunks) {
+                const res = await fetch(`https://api.telegram.org/bot${cleanToken}/sendMessage`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ chat_id: cleanChat, text: part, parse_mode: 'HTML', disable_web_page_preview: true })
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.description || `HTTP ${res.status}`);
+                lastRes = data;
+            }
+            return lastRes;
+        }
+
+        const makeVisualBar = (val, max, len = 8) => {
+            const filled = max > 0 ? Math.max(1, Math.min(len, Math.round((val / max) * len))) : 1;
+            return '▓'.repeat(filled) + '░'.repeat(len - filled);
+        };
+
+        function buildYcBriefingTelegramText() {
+            const baseRows = state._monBriefingBaseRows || state.monData || [];
+            if (!baseRows.length) return null;
+
+            const selDates = state.monBriefingSelectedDates.size
+                ? [...state.monBriefingSelectedDates].sort().reverse()
+                : [[...new Set(baseRows.map(r => r.date).filter(Boolean))].sort().reverse()[0]].filter(Boolean);
+            if (!selDates.length) return null;
+
+            const targetLine = $('monBriefingLineSelect')?.value || 'all';
+            const isSingleLine = !!(targetLine && targetLine !== 'all');
+            let rows = baseRows.filter(r => selDates.includes(r.date));
+            if (isSingleLine) rows = rows.filter(r => r.line === targetLine);
+            if (!rows.length) return null;
+
+            const dateDisplay = selDates.length === 1
+                ? `${fmtDate(selDates[0])} (${getWeekInfo(selDates[0]).cw})`
+                : `${selDates.map(d => fmtShortDate(d)).join(', ')} (${selDates.length} Hari)`;
+
+            const linesInvolved = [...new Set(rows.map(r => r.line).filter(Boolean))].sort((a, b) => (+a - +b) || a.localeCompare(b));
+            const lineHeader = isSingleLine
+                ? `Line ${esc(targetLine)}`
+                : (linesInvolved.length ? `Semua Line (${linesInvolved.map(l => 'L' + esc(l)).join(', ')})` : 'Semua Line');
+
+            const totalNg = rows.length;
+            const procTotals = {}, modeTotals = {};
+            rows.forEach(r => {
+                const p = r.proc || 'Unknown';
+                procTotals[p] = (procTotals[p] || 0) + 1;
+                modeTotals[r.ng] = (modeTotals[r.ng] || 0) + 1;
             });
-            const data = await res.json();
-            if (!res.ok || !data.ok) throw new Error(data.description || `HTTP ${res.status}`);
-            return data;
+            const topProc = Object.keys(procTotals).sort((a, b) => procTotals[b] - procTotals[a])[0] || '-';
+            const topMode = Object.keys(modeTotals).sort((a, b) => modeTotals[b] - modeTotals[a])[0] || '-';
+
+            const groupedMap = {};
+            rows.forEach(r => {
+                const key = `${r.date}|${r.line}|${r.proc}|${r.model || '-'}`;
+                if (!groupedMap[key]) groupedMap[key] = { date: r.date, line: r.line, proc: r.proc || 'Unknown', model: r.model || '-', qty: 0, modes: {} };
+                groupedMap[key].qty += 1;
+                groupedMap[key].modes[r.ng] = (groupedMap[key].modes[r.ng] || 0) + 1;
+            });
+
+            const allProcRows = Object.values(groupedMap).sort((a, b) => b.qty - a.qty || b.date.localeCompare(a.date));
+            const riskWords = ['no solder', 'melting', 'crack', 'fall', 'solder bridge', 'copper', 'lift', 'hit', 'damage', 'overflow', 'lifted', 'drop', 'double', 'gap', 'screw head damage', 'bubble'];
+            const hasRisk = modes => Object.keys(modes).some(m => riskWords.some(w => m.toLowerCase().includes(w)));
+
+            const top5 = allProcRows.slice(0, 5);
+            const top5Keys = new Set(top5.map(x => `${x.date}|${x.line}|${x.proc}|${x.model}`));
+            const criticalExtras = allProcRows.filter(x => !top5Keys.has(`${x.date}|${x.line}|${x.proc}|${x.model}`) && (x.qty >= 5 || hasRisk(x.modes)));
+
+            const maxQty = allProcRows[0]?.qty || 1;
+            const medal = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣'];
+
+            const out = [
+                `☀️ <b>MORNING BRIEFING — LAPORAN YC (NG)</b>`,
+                `━━━━━━━━━━━━━━━━━━━━━━`,
+                `📅 <b>Tarikh:</b> ${dateDisplay}`,
+                `🏭 <b>Line:</b> ${lineHeader}`,
+                `📊 <b>Total NG:</b> <b>${totalNg} unit</b> (${Object.keys(procTotals).length} Process)`,
+                `🔥 <b>Top Process:</b> ${esc(topProc)} (${procTotals[topProc] || 0} NG)`,
+                `🔍 <b>Top Defect:</b> ${esc(topMode)} (${modeTotals[topMode] || 0} NG)`,
+                ``,
+                `🏆 <b>TOP ${top5.length} PROCESS NG:</b>`
+            ];
+
+            top5.forEach((r, idx) => {
+                const sevIcon = r.qty >= 5 ? '🔴' : (r.qty >= 2 ? '🟠' : '⚪');
+                const sevTxt = r.qty >= 5 ? ' [KRITIKAL]' : (hasRisk(r.modes) ? ' [⚠️ RISK]' : '');
+                const bar = makeVisualBar(r.qty, maxQty, 8);
+                const modeStr = Object.entries(r.modes).sort((a, b) => b[1] - a[1]).map(([m, c]) => `${esc(m)} (<b>${c}</b>)`).join(', ');
+                const dtPrefix = selDates.length > 1 ? `[${fmtShortDate(r.date)}] ` : '';
+                const lnPrefix = !isSingleLine && r.line ? `<b>[L${esc(r.line)}]</b> ` : '';
+                const mdlTxt = r.model && r.model !== '-' ? ` • <i>${esc(r.model)}</i>` : '';
+                out.push(`${medal[idx] || '▪️'} ${dtPrefix}${lnPrefix}<b>${esc(r.proc)}</b>${mdlTxt}`);
+                out.push(`   ${sevIcon} <code>${bar}</code> <b>${r.qty} NG</b>${sevTxt}`);
+                out.push(`   └ 📌 ${modeStr}`);
+            });
+
+            if (criticalExtras.length) {
+                out.push(``);
+                out.push(`🚨 <b>TAMBAHAN KRITIKAL / RISK ITEM (${criticalExtras.length}):</b>`);
+                criticalExtras.slice(0, 8).forEach(r => {
+                    const tag = r.qty >= 5 ? '🔴 KRITIKAL' : '⚠️ RISK ITEM';
+                    const modeStr = Object.entries(r.modes).sort((a, b) => b[1] - a[1]).map(([m, c]) => `${esc(m)} (<b>${c}</b>)`).join(', ');
+                    const lnPrefix = !isSingleLine && r.line ? `[L${esc(r.line)}] ` : '';
+                    out.push(`• ${lnPrefix}<b>${esc(r.proc)}</b> — <b>${r.qty} NG</b> (${tag})`);
+                    out.push(`   └ 📌 ${modeStr}`);
+                });
+            }
+            out.push(`━━━━━━━━━━━━━━━━━━━━━━`);
+            out.push(`💡 <i>Legend: 🔴 ≥5 Kritikal | 🟠 2–4 Sederhana | ⚠️ Risk Defect</i>`);
+            return { text: out.join('\n'), sig: `YC|${selDates.join(',')}|${targetLine}|${totalNg}` };
+        }
+
+        function buildDtBriefingTelegramText() {
+            const baseRows = state._briefingBaseRows || state.dtData || [];
+            if (!baseRows.length) return null;
+
+            const selDates = state.dtBriefingSelectedDates.size
+                ? [...state.dtBriefingSelectedDates].sort().reverse()
+                : [[...new Set(baseRows.map(r => r.date).filter(Boolean))].sort().reverse()[0]].filter(Boolean);
+            if (!selDates.length) return null;
+
+            const targetLine = $('dtBriefingLineSelect')?.value || 'all';
+            const isSingleLine = !!(targetLine && targetLine !== 'all');
+            let rows = baseRows.filter(r => selDates.includes(r.date));
+            if (isSingleLine) rows = rows.filter(r => r.line === targetLine);
+            if (!rows.length) return null;
+
+            const dateDisplay = selDates.length === 1
+                ? `${fmtDate(selDates[0])} (${getWeekInfo(selDates[0]).cw})`
+                : `${selDates.map(d => fmtShortDate(d)).join(', ')} (${selDates.length} Hari)`;
+
+            const linesInvolved = [...new Set(rows.map(r => r.line).filter(Boolean))].sort((a, b) => {
+                const na = parseInt(a.replace(/[^0-9]/g, ''), 10), nb = parseInt(b.replace(/[^0-9]/g, ''), 10);
+                return (!isNaN(na) && !isNaN(nb)) ? na - nb : a.localeCompare(b);
+            });
+            const fmtLineLbl = l => /^line/i.test(l) ? esc(l) : `Line ${esc(l)}`;
+            const lineHeader = isSingleLine
+                ? fmtLineLbl(targetLine)
+                : (linesInvolved.length ? `Semua Line (${linesInvolved.map(l => /^line/i.test(l) ? esc(l) : 'L' + esc(l)).join(', ')})` : 'Semua Line');
+
+            const totalMin = rows.reduce((s, r) => s + (r.duration || 0), 0);
+            const procMin = {}, contentMin = {};
+            rows.forEach(r => {
+                const p = r.proc || 'Unknown';
+                procMin[p] = (procMin[p] || 0) + (r.duration || 0);
+                contentMin[r.content] = (contentMin[r.content] || 0) + (r.duration || 0);
+            });
+            const topProc = Object.keys(procMin).sort((a, b) => procMin[b] - procMin[a])[0] || '-';
+            const topContent = Object.keys(contentMin).sort((a, b) => contentMin[b] - contentMin[a])[0] || '-';
+
+            const sortedCases = [...rows].sort((a, b) => (b.duration || 0) - (a.duration || 0) || b.date.localeCompare(a.date));
+            const top5 = sortedCases.slice(0, 5);
+            const top5Set = new Set(top5);
+            const criticalExtras = sortedCases.filter(r => !top5Set.has(r) && (r.duration || 0) >= 60);
+
+            const maxDur = sortedCases[0]?.duration || 1;
+            const medal = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣'];
+
+            const out = [
+                `⚡ <b>MORNING BRIEFING — LAPORAN DOWNTIME (DT)</b>`,
+                `━━━━━━━━━━━━━━━━━━━━━━`,
+                `📅 <b>Tarikh:</b> ${dateDisplay}`,
+                `🏭 <b>Line:</b> ${lineHeader}`,
+                `⏱️ <b>Total Downtime:</b> <b>${totalMin.toLocaleString()} min</b> (${rows.length} kes)`,
+                `🔥 <b>Top Process:</b> ${esc(topProc)} (${(procMin[topProc] || 0).toLocaleString()} min)`,
+                `🔧 <b>Top Issue:</b> ${esc(topContent)} (${(contentMin[topContent] || 0).toLocaleString()} min)`,
+                ``,
+                `🏆 <b>TOP ${top5.length} DOWNTIME TERBESAR:</b>`
+            ];
+
+            top5.forEach((r, idx) => {
+                const dur = r.duration || 0;
+                const sevIcon = dur >= 60 ? '🔴' : (dur >= 20 ? '🟠' : '⚪');
+                const sevTxt = dur >= 60 ? ' [KRITIKAL ≥60m]' : '';
+                const bar = makeVisualBar(dur, maxDur, 8);
+                const dtPrefix = selDates.length > 1 ? `[${fmtShortDate(r.date)}] ` : '';
+                const lnTag = !isSingleLine && r.line ? `<b>[${/^line/i.test(r.line) ? esc(r.line) : 'L' + esc(r.line)}]</b> ` : '';
+                const timeStr = r.time ? `🕒 ${fmtTime(r.time)}` : '';
+                const picStr = r.repair ? ` • 👨‍🔧 ${esc(r.repair)}` : '';
+                out.push(`${medal[idx] || '▪️'} ${dtPrefix}${lnTag}<b>${esc(r.proc || 'Unknown')}</b>`);
+                out.push(`   ${sevIcon} <code>${bar}</code> <b>${dur} min</b>${sevTxt}`);
+                out.push(`   └ 🛠️ ${esc(r.content)}${timeStr ? ` (${timeStr}${picStr})` : picStr}`);
+            });
+
+            if (criticalExtras.length) {
+                out.push(``);
+                out.push(`🚨 <b>KES KRITIKAL LAIN (≥ 60 MIN) (${criticalExtras.length}):</b>`);
+                criticalExtras.slice(0, 8).forEach(r => {
+                    const lnTag = !isSingleLine && r.line ? `[${/^line/i.test(r.line) ? esc(r.line) : 'L' + esc(r.line)}] ` : '';
+                    out.push(`• 🔴 ${lnTag}<b>${esc(r.proc || 'Unknown')}</b> — <b>${r.duration} min</b>`);
+                    out.push(`   └ 🛠️ ${esc(r.content)}${r.repair ? ` (👨‍🔧 ${esc(r.repair)})` : ''}`);
+                });
+            }
+            out.push(`━━━━━━━━━━━━━━━━━━━━━━`);
+            out.push(`💡 <i>Legend: 🔴 ≥60m Kritikal | 🟠 20–59m Sederhana | ⚪ &lt;20m Rendah</i>`);
+            return { text: out.join('\n'), sig: `DT|${selDates.join(',')}|${targetLine}|${totalMin}|${rows.length}` };
+        }
+
+        async function triggerMorningBriefingTelegram(mode = 'both', manual = false) {
+            const tg = getTgCfg();
+            const token = (tg.token || '').trim();
+            const chatId = (tg.briefingChatId || tg.chatId || '').trim();
+
+            if (!token || !chatId) {
+                if (manual) {
+                    showAlert(state.tgUnlocked
+                        ? 'Sila lengkapkan Bot Token & Group Chat ID dalam tetapan 🔔 Telegram dahulu.'
+                        : 'Bot Telegram belum ditetapkan.', 'error');
+                }
+                return;
+            }
+
+            if (!manual) {
+                if (mode === 'yc' && !tg.briefingAutoYc) return;
+                if (mode === 'dt' && !tg.briefingAutoDt) return;
+                if (mode === 'both' && !tg.briefingAutoYc && !tg.briefingAutoDt) return;
+                const sched = tg.briefingTime || '07:00';
+                const nowHHMM = new Date().toTimeString().slice(0, 5);
+                if (nowHHMM < sched) return;
+            }
+
+            let sentMap = {};
+            try { sentMap = JSON.parse(localStorage.getItem(CFG.TG_BRIEF_SENT_KEY) || '{}'); } catch {}
+            const todayKey = toYMD(new Date());
+
+            const payloads = [];
+            if (mode === 'yc' || mode === 'both') {
+                const yc = buildYcBriefingTelegramText();
+                if (yc && (manual || !sentMap[`${todayKey}|${yc.sig}`])) payloads.push({ type: 'YC', ...yc });
+            }
+            if (mode === 'dt' || mode === 'both') {
+                const dt = buildDtBriefingTelegramText();
+                if (dt && (manual || !sentMap[`${todayKey}|${dt.sig}`])) payloads.push({ type: 'DT', ...dt });
+            }
+
+            if (!payloads.length) {
+                if (manual) showAlert('Tiada data YC / Downtime untuk dihantar. Sila muat naik atau Auto-Sync fail dahulu.', 'error');
+                return;
+            }
+
+            try {
+                for (const p of payloads) {
+                    await sendTelegramMsg(token, chatId, p.text);
+                    sentMap[`${todayKey}|${p.sig}`] = Date.now();
+                }
+                try { localStorage.setItem(CFG.TG_BRIEF_SENT_KEY, JSON.stringify(sentMap)); } catch {}
+                if (manual || state.tgUnlocked) {
+                    showAlert(`✈️ Morning Briefing (${payloads.map(p => p.type).join(' & ')}) berjaya dihantar ke Telegram Group!`);
+                }
+            } catch (err) {
+                if (manual) showAlert('Gagal hantar Morning Briefing ke Telegram: ' + err.message, 'error');
+                else console.warn('Auto Morning Briefing Telegram error:', err);
+            }
         }
         async function checkDailyTargetTelegram() {
             if (!state.curProj || $('sectionDashboard')?.classList.contains('hidden')) return;
@@ -2648,6 +2962,7 @@
                         $('dtDataStatus').textContent = `✅ ${state.dtData.length.toLocaleString()} kes (${totMin.toLocaleString()} min) dimuatkan daripada "${file.name}" [Sheet: ${parsed.sheetName} • Baris ${parsed.headerRowNum}]`;
                         renderDtSlicers();
                         renderDtChart();
+                        triggerMorningBriefingTelegram('dt', false);
                     } catch (err) {
                         $('dtDataStatus').textContent = '❌ Ralat membaca fail.';
                         showAlert('Ralat fail DT: ' + err.message, 'error');
@@ -3813,6 +4128,7 @@
                         renderMonitoringSlicers();
                         renderMonitoringChart();
                         renderAdminYcModes();
+                        if (source === 'monitoring') triggerMorningBriefingTelegram('yc', false);
                         if (source === 'admin') showAlert(`Fail YC dimuatkan (${state.monData.length.toLocaleString()} rekod). Pilih Line/Process/Category untuk tick NG Mode.`);
                     } catch (err) {
                         if (source === 'monitoring') $('monDataStatus').textContent = '❌ Ralat membaca fail.';
@@ -4201,18 +4517,33 @@
                 $('tgBotToken').value = tg.token || '';
                 $('tgChatId').value = tg.chatId || '';
                 $('tgEnabled').checked = !!tg.enabled;
+                if ($('tgBriefingChatId')) $('tgBriefingChatId').value = tg.briefingChatId || '';
+                if ($('tgBriefingTime')) $('tgBriefingTime').value = tg.briefingTime || '08:00';
+                if ($('tgBriefingAuto')) $('tgBriefingAuto').checked = !!tg.briefingAutoYc;
+                if ($('tgBriefingAutoDt')) $('tgBriefingAutoDt').checked = !!tg.briefingAutoDt;
+                if ($('tgBriefingPreviewBox')) $('tgBriefingPreviewBox').classList.add('hidden');
                 $('telegramModal').classList.remove('hidden');
             },
             closeTelegramModal() { $('telegramModal').classList.add('hidden'); },
             async saveTelegramModal() {
-                const token = $('tgBotToken').value.trim(), chatId = $('tgChatId').value.trim(), enabled = $('tgEnabled').checked;
-                if (enabled && (!token || !chatId)) return showAlert('Masukkan Bot Token dan Chat ID dahulu untuk aktifkan notifikasi.', 'error');
+                const token = $('tgBotToken').value.trim();
+                const chatId = $('tgChatId').value.trim();
+                const enabled = $('tgEnabled').checked;
+                const briefingChatId = $('tgBriefingChatId')?.value.trim() || '';
+                const briefingTime = $('tgBriefingTime')?.value || '08:00';
+                const briefingAutoYc = !!$('tgBriefingAuto')?.checked;
+                const briefingAutoDt = !!$('tgBriefingAutoDt')?.checked;
+
+                if (enabled && (!token || !chatId)) return showAlert('Masukkan Bot Token dan Chat ID dahulu untuk aktifkan Daily Alert.', 'error');
+                if ((briefingAutoYc || briefingAutoDt) && (!token || (!briefingChatId && !chatId))) {
+                    return showAlert('Masukkan Bot Token dan Group Chat ID untuk aktifkan Auto Morning Briefing.', 'error');
+                }
                 const btn = $('btnSaveTelegram'); if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan...'; }
                 try {
-                    await saveTgCfgToCloud({ token, chatId, enabled });
+                    await saveTgCfgToCloud({ token, chatId, enabled, briefingChatId, briefingTime, briefingAutoYc, briefingAutoDt });
                     updateTgBtnBadge();
                     this.closeTelegramModal();
-                    showAlert(enabled ? 'Tetapan Telegram disimpan & disegerakkan ke semua peranti!' : 'Tetapan Telegram disimpan (tidak aktif).');
+                    showAlert('Tetapan Telegram & Morning Briefing disimpan serta disegerakkan ke semua peranti!');
                     if (enabled) checkDailyTargetTelegram();
                 } catch (err) {
                     showAlert('Disimpan lokal, tetapi gagal sync ke Supabase: ' + err.message, 'error');
@@ -4220,12 +4551,47 @@
                     if (btn) { btn.disabled = false; btn.textContent = '💾 Simpan & Sync'; }
                 }
             },
+            previewMorningBriefing(mode = 'both') {
+                const box = $('tgBriefingPreviewBox');
+                if (!box) return;
+                const parts = [];
+                if (mode === 'yc' || mode === 'both') {
+                    const yc = buildYcBriefingTelegramText();
+                    if (yc) parts.push(yc.text.replace(/<[^>]+>/g, ''));
+                }
+                if (mode === 'dt' || mode === 'both') {
+                    const dt = buildDtBriefingTelegramText();
+                    if (dt) parts.push(dt.text.replace(/<[^>]+>/g, ''));
+                }
+                box.textContent = parts.length
+                    ? parts.join('\n\n==============================\n\n')
+                    : '⚠️ Tiada data YC / Downtime dimuatkan lagi. Muat naik fail YC atau DT di tab Monitoring untuk melihat contoh mesej sebenar.';
+                box.classList.remove('hidden');
+            },
+            async sendMorningBriefingTelegram(mode = 'both', manual = true) {
+                if (!$('telegramModal')?.classList.contains('hidden') && state.tgUnlocked) {
+                    const cur = getTgCfg();
+                    const draftToken = $('tgBotToken')?.value.trim();
+                    const draftChat = $('tgChatId')?.value.trim();
+                    const draftBriefChat = $('tgBriefingChatId')?.value.trim();
+                    if (draftToken) {
+                        saveTgCfg({
+                            ...cur,
+                            token: draftToken,
+                            chatId: draftChat || cur.chatId || '',
+                            briefingChatId: draftBriefChat || cur.briefingChatId || ''
+                        });
+                    }
+                }
+                await triggerMorningBriefingTelegram(mode, manual);
+            },
             async testTelegram() {
-                const token = $('tgBotToken').value.trim(), chatId = $('tgChatId').value.trim();
+                const token = $('tgBotToken').value.trim();
+                const chatId = ($('tgBriefingChatId')?.value.trim() || $('tgChatId').value.trim());
                 if (!token || !chatId) return showAlert('Masukkan Bot Token dan Chat ID dahulu.', 'error');
                 const btn = $('btnTestTelegram'); btn.disabled = true; btn.textContent = 'Menghantar...';
                 try {
-                    await sendTelegramMsg(token, chatId, '✅ <b>Test Berjaya!</b>\nBot Telegram NG Tracker (Dashboard Daily Alert) telah bersambung.');
+                    await sendTelegramMsg(token, chatId, '✅ <b>Test Berjaya!</b>\nBot Telegram NG Tracker (Dashboard Alert & Morning Briefing YC/DT) telah bersambung.');
                     showAlert('Mesej ujian berjaya dihantar ke Telegram!');
                 } catch (err) {
                     showAlert('Gagal hantar ke Telegram: ' + err.message, 'error');
@@ -4736,6 +5102,9 @@
         };
 
         initThemeMode(); initAdminDropdowns(); setNow(); syncDashTargetUI(); updateTgBtnBadge(); app.refreshProjects(false);
+        setInterval(() => {
+            triggerMorningBriefingTelegram('both', false);
+        }, 60000);
     })();
     </script>
 </body>
