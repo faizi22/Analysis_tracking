@@ -1631,15 +1631,24 @@
                 groupedMap[key].modes[r.ng] = (groupedMap[key].modes[r.ng] || 0) + 1;
             });
 
-            const allProcRows = Object.values(groupedMap).sort((a, b) => b.qty - a.qty || b.date.localeCompare(a.date));
+            // 100% selaras dengan susunan Webpage (Tarikh desc -> Jumlah NG desc)
+            const allProcRows = Object.values(groupedMap).sort((a, b) => {
+                if (a.date !== b.date) return b.date.localeCompare(a.date);
+                return b.qty - a.qty;
+            });
+
+            // Kata kunci rasmi Risk / Critical Defect (selaras dengan Webpage)
             const riskWords = ['no solder', 'melting', 'crack', 'fall', 'solder bridge', 'copper', 'lift', 'hit', 'damage', 'overflow', 'lifted', 'drop', 'double', 'gap', 'screw head damage', 'bubble'];
-            const hasRisk = modes => Object.keys(modes).some(m => riskWords.some(w => m.toLowerCase().includes(w)));
+            const isRiskMode = m => riskWords.some(w => m.toLowerCase().includes(w));
+            const hasRisk = modes => Object.keys(modes).some(isRiskMode);
 
             const top5 = allProcRows.slice(0, 5);
             const top5Keys = new Set(top5.map(x => `${x.date}|${x.line}|${x.proc}|${x.model}`));
-            const criticalExtras = allProcRows.filter(x => !top5Keys.has(`${x.date}|${x.line}|${x.proc}|${x.model}`) && (x.qty >= 5 || hasRisk(x.modes)));
 
-            const maxQty = allProcRows[0]?.qty || 1;
+            // HANYA masukkan stesen luar Top 5 yang mempunyai RISK ITEM sebenar (tiada lagi qty >= 5 error biasa & tiada had .slice(0,8) supaya semua Risk Item keluar penuh!)
+            const riskExtras = allProcRows.filter(x => !top5Keys.has(`${x.date}|${x.line}|${x.proc}|${x.model}`) && hasRisk(x.modes));
+
+            const maxQty = allProcRows.length ? Math.max(...allProcRows.map(r => r.qty)) : 1;
             const medal = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣'];
 
             const out = [
@@ -1656,31 +1665,43 @@
 
             top5.forEach((r, idx) => {
                 const sevIcon = r.qty >= 5 ? '🔴' : (r.qty >= 2 ? '🟠' : '⚪');
-                const sevTxt = r.qty >= 5 ? ' [KRITIKAL]' : (hasRisk(r.modes) ? ' [⚠️ RISK]' : '');
+                const riskTag = hasRisk(r.modes) ? ' ⚠️ <b>[RISK]</b>' : '';
                 const bar = makeVisualBar(r.qty, maxQty, 8);
-                const modeStr = Object.entries(r.modes).sort((a, b) => b[1] - a[1]).map(([m, c]) => `${esc(m)} (<b>${c}</b>)`).join(', ');
+                const modeStr = Object.entries(r.modes).sort((a, b) => b[1] - a[1]).map(([m, c]) =>
+                    isRiskMode(m) ? `⚠️ <b>${esc(m)} (${c})</b>` : `${esc(m)} (<b>${c}</b>)`
+                ).join(', ');
                 const dtPrefix = selDates.length > 1 ? `[${fmtShortDate(r.date)}] ` : '';
-                const lnPrefix = !isSingleLine && r.line ? `<b>[L${esc(r.line)}]</b> ` : '';
+                const lnPrefix = !isSingleLine && r.line ? `<b>[Line ${esc(r.line)}]</b> ` : '';
                 const mdlTxt = r.model && r.model !== '-' ? ` • <i>${esc(r.model)}</i>` : '';
                 out.push(`${medal[idx] || '▪️'} ${dtPrefix}${lnPrefix}<b>${esc(r.proc)}</b>${mdlTxt}`);
-                out.push(`   ${sevIcon} <code>${bar}</code> <b>${r.qty} NG</b>${sevTxt}`);
+                out.push(`   ${sevIcon} <code>${bar}</code> <b>${r.qty} NG</b>${riskTag}`);
                 out.push(`   └ 📌 ${modeStr}`);
             });
 
-            if (criticalExtras.length) {
+            if (riskExtras.length) {
                 out.push(``);
-                out.push(`🚨 <b>TAMBAHAN KRITIKAL / RISK ITEM (${criticalExtras.length}):</b>`);
-                criticalExtras.slice(0, 8).forEach(r => {
-                    const tag = r.qty >= 5 ? '🔴 KRITIKAL' : '⚠️ RISK ITEM';
-                    const modeStr = Object.entries(r.modes).sort((a, b) => b[1] - a[1]).map(([m, c]) => `${esc(m)} (<b>${c}</b>)`).join(', ');
-                    const lnPrefix = !isSingleLine && r.line ? `[L${esc(r.line)}] ` : '';
-                    out.push(`• ${lnPrefix}<b>${esc(r.proc)}</b> — <b>${r.qty} NG</b> (${tag})`);
-                    out.push(`   └ 📌 ${modeStr}`);
+                out.push(`⚠️ <b>CRITICAL / RISK DEFECT ITEMS (${riskExtras.length} Stesen):</b>`);
+                riskExtras.forEach((r, idx) => {
+                    const riskOnlyEntries = Object.entries(r.modes).filter(([m]) => isRiskMode(m)).sort((a, b) => b[1] - a[1]);
+                    const otherEntries = Object.entries(r.modes).filter(([m]) => !isRiskMode(m)).sort((a, b) => b[1] - a[1]);
+
+                    const riskStr = riskOnlyEntries.map(([m, c]) => `<b>${esc(m)} (${c})</b>`).join(', ');
+                    const otherStr = otherEntries.map(([m, c]) => `${esc(m)} (${c})`).join(', ');
+
+                    const dtPrefix = selDates.length > 1 ? `[${fmtShortDate(r.date)}] ` : '';
+                    const lnPrefix = !isSingleLine && r.line ? `<b>[Line ${esc(r.line)}]</b> ` : '';
+                    const mdlTxt = r.model && r.model !== '-' ? ` • <i>${esc(r.model)}</i>` : '';
+
+                    out.push(`${idx + 1}. ${dtPrefix}${lnPrefix}<b>${esc(r.proc)}</b>${mdlTxt} — <b>${r.qty} NG</b>`);
+                    out.push(`   └ 🚨 Risk: ${riskStr}`);
+                    if (otherStr) {
+                        out.push(`   └ 📌 Lain: <i>${otherStr}</i>`);
+                    }
                 });
             }
             out.push(`━━━━━━━━━━━━━━━━━━━━━━`);
-            out.push(`💡 <i>Legend: 🔴 ≥5 Kritikal | 🟠 2–4 Sederhana | ⚠️ Risk Defect</i>`);
-            return { text: out.join('\n'), sig: `YC|${selDates.join(',')}|${targetLine}|${totalNg}` };
+            out.push(`💡 <i>Legend: 🔴 ≥5 NG | 🟠 2–4 NG | ⚠️ Critical/Risk Defect</i>`);
+            return { text: out.join('\n'), sig: `YC|${selDates.join(',')}|${targetLine}|${totalNg}|R${riskExtras.length}` };
         }
 
         function buildDtBriefingTelegramText() {
@@ -1758,7 +1779,7 @@
             if (criticalExtras.length) {
                 out.push(``);
                 out.push(`🚨 <b>KES KRITIKAL LAIN (≥ 60 MIN) (${criticalExtras.length}):</b>`);
-                criticalExtras.slice(0, 8).forEach(r => {
+                criticalExtras.forEach(r => {
                     const lnTag = !isSingleLine && r.line ? `[${/^line/i.test(r.line) ? esc(r.line) : 'L' + esc(r.line)}] ` : '';
                     out.push(`• 🔴 ${lnTag}<b>${esc(r.proc || 'Unknown')}</b> — <b>${r.duration} min</b>`);
                     out.push(`   └ 🛠️ ${esc(r.content)}${r.repair ? ` (👨‍🔧 ${esc(r.repair)})` : ''}`);
